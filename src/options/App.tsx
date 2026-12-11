@@ -247,11 +247,20 @@ export default function App() {
   // Sticky header scroll behavior (top bar stays fixed, nav collapses on scroll down)
   const [showHeaderNav, setShowHeaderNav] = useState(true);
   const showHeaderNavRef = useRef(true);
+  const headerNavRef = useRef<HTMLDivElement | null>(null);
   const lastScrollYRef = useRef(0);
   const navToggleLockUntilRef = useRef(0);
 
   const updateHeaderNavVisible = useCallback((visible: boolean) => {
     if (showHeaderNavRef.current === visible) return;
+    if (
+      !visible &&
+      headerNavRef.current &&
+      document.activeElement instanceof HTMLElement &&
+      headerNavRef.current.contains(document.activeElement)
+    ) {
+      document.activeElement.blur();
+    }
     showHeaderNavRef.current = visible;
     setShowHeaderNav(visible);
   }, []);
@@ -1123,12 +1132,13 @@ export default function App() {
         </div>
 
         <div
+          ref={headerNavRef}
           className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
             showHeaderNav
               ? 'grid-rows-[1fr] opacity-100'
               : 'pointer-events-none grid-rows-[0fr] opacity-0'
           }`}
-          aria-hidden={!showHeaderNav}
+          inert={!showHeaderNav}
         >
           <div className="overflow-hidden">
             {/* Navigation Tabs (inside header, separated by full-width divider, centered) */}
