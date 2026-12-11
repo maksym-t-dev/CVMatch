@@ -1,0 +1,104 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 7573 >>
+stream
+BT /F2 20 Tf 0.060 0.090 0.120 rg 1 0 0 1 46.00 793.89 Tm (MAYA LIN) Tj ET
+BT /F2 11.2 Tf 0.060 0.440 0.380 rg 1 0 0 1 46.00 776.89 Tm (Staff Data & Machine Learning Engineer) Tj ET
+BT /F1 8.9 Tf 0.320 0.360 0.420 rg 1 0 0 1 46.00 762.89 Tm (Zurich, Switzerland \(Hybrid / Remote\)  |  maya.lin.ml@example.com  |  +41 44 580 12 90) Tj ET
+BT /F1 8.9 Tf 0.320 0.360 0.420 rg 1 0 0 1 46.00 750.89 Tm (GitHub: github.com/mayalin-ml  |  LinkedIn: linkedin.com/in/mayalin-ml) Tj ET
+BT /F2 10.2 Tf 0.060 0.440 0.380 rg 1 0 0 1 46.00 736.89 Tm (EXECUTIVE SUMMARY) Tj ET
+0.060 0.440 0.380 RG 0.80 w 46.00 732.39 m 549.28 732.39 l S
+BT /F1 9.3 Tf 0.150 0.180 0.210 rg 1 0 0 1 46.00 719.89 Tm (Staff Data & Machine Learning Engineer with 8+ years of experience building large-scale ETL pipelines,) Tj ET
+BT /F1 9.3 Tf 0.150 0.180 0.210 rg 1 0 0 1 46.00 706.89 Tm (real-time streaming analytics, and production LLM and Deep Learning systems. Specialized in PyTorch,) Tj ET
+BT /F1 9.3 Tf 0.150 0.180 0.210 rg 1 0 0 1 46.00 693.89 Tm (Hugging Face, RAG architectures, Apache Spark, Snowflake, and GCP MLOps infrastructure. Proven track) Tj ET
+BT /F1 9.3 Tf 0.150 0.180 0.210 rg 1 0 0 1 46.00 680.89 Tm (record taking models from Jupyter experimentation to low-latency serving at scale.) Tj ET
+BT /F2 10.2 Tf 0.060 0.440 0.380 rg 1 0 0 1 46.00 659.89 Tm (CORE COMPETENCIES) Tj ET
+0.060 0.440 0.380 RG 0.80 w 46.00 655.39 m 549.28 655.39 l S
+BT /F2 9.1 Tf 0.060 0.440 0.380 rg 1 0 0 1 50.00 642.89 Tm (-) Tj ET
+BT /F1 9.1 Tf 0.150 0.180 0.210 rg 1 0 0 1 60.00 642.89 Tm (Machine Learning & GenAI: Machine Learning, Deep Learning, LLM, RAG, LangChain, LlamaIndex, Hugging Face,) Tj ET
+BT /F1 9.1 Tf 0.150 0.180 0.210 rg 1 0 0 1 60.00 630.09 Tm (PyTorch, TensorFlow, scikit-learn, NLP, Computer Vision, MLflow, Vector Databases \(Pinecone, Qdrant,) Tj ET
+BT /F1 9.1 Tf 0.150 0.180 0.210 rg 1 0 0 1 60.00 617.29 Tm (pgvector\)) Tj ET
+BT /F2 9.1 Tf 0.060 0.440 0.380 rg 1 0 0 1 50.00 604.49 Tm (-) Tj ET
+BT /F1 9.1 Tf 0.150 0.180 0.210 rg 1 0 0 1 60.00 604.49 Tm (Data Engineering & Warehousing: Python, SQL, Pandas, NumPy, SciPy, Jupyter, Apache Spark, Apache Airflow,) Tj ET
+BT /F1 9.1 Tf 0.150 0.180 0.210 rg 1 0 0 1 60.00 591.69 Tm (Apache Flink, dbt, Databricks, ETL, Data Warehousing, Snowflake, BigQuery, ClickHouse, Apache Kafka,) Tj ET
+BT /F1 9.1 Tf 0.150 0.180 0.210 rg 1 0 0 1 60.00 578.89 Tm (Tableau) Tj ET
+BT /F2 9.1 Tf 0.060 0.440 0.380 rg 1 0 0 1 50.00 566.09 Tm (-) Tj ET
+BT /F1 9.1 Tf 0.150 0.180 0.210 rg 1 0 0 1 60.00 566.09 Tm (Cloud, MLOps & Quality: GCP, Docker, Kubernetes, Terraform, Prometheus, Grafana, GitLab CI, pytest) Tj ET
+BT /F2 10.2 Tf 0.060 0.440 0.380 rg 1 0 0 1 46.00 545.29 Tm (PROFESSIONAL EXPERIENCE) Tj ET
+0.060 0.440 0.380 RG 0.80 w 46.00 540.79 m 549.28 540.79 l S
+BT /F2 9.8 Tf 0.060 0.090 0.120 rg 1 0 0 1 46.00 528.29 Tm (Staff Machine Learning & Data Engineer  -  AlpineAI Labs) Tj ET
+BT /F1 8.7 Tf 0.350 0.400 0.460 rg 1 0 0 1 46.00 515.79 Tm (Zurich, Switzerland  |  Apr 2023 - Present) Tj ET
+BT /F2 9.1 Tf 0.060 0.440 0.380 rg 1 0 0 1 50.00 502.79 Tm (-) Tj ET
+BT /F1 9.1 Tf 0.150 0.180 0.210 rg 1 0 0 1 60.00 502.79 Tm (Designed and deployed enterprise RAG and LLM orchestration pipelines using LangChain, LlamaIndex, Hugging) Tj ET
+BT /F1 9.1 Tf 0.150 0.180 0.210 rg 1 0 0 1 60.00 489.99 Tm (Face transformers, and Qdrant Vector Databases, improving answer groundedness by 34%.) Tj ET
+BT /F2 9.1 Tf 0.060 0.440 0.380 rg 1 0 0 1 50.00 477.19 Tm (-) Tj ET
+BT /F1 9.1 Tf 0.150 0.180 0.210 rg 1 0 0 1 60.00 477.19 Tm (Fine-tuned domain-specific NLP and Computer Vision models in PyTorch, tracking experiments, model) Tj ET
+BT /F1 9.1 Tf 0.150 0.180 0.210 rg 1 0 0 1 60.00 464.39 Tm (lineage, and evaluations with MLflow.) Tj ET
+BT /F2 9.1 Tf 0.060 0.440 0.380 rg 1 0 0 1 50.00 451.59 Tm (-) Tj ET
+BT /F1 9.1 Tf 0.150 0.180 0.210 rg 1 0 0 1 60.00 451.59 Tm (Built streaming feature stores with Apache Flink, Apache Kafka, and ClickHouse serving real-time fraud) Tj ET
+BT /F1 9.1 Tf 0.150 0.180 0.210 rg 1 0 0 1 60.00 438.79 Tm (and personalization scoring under 25ms p99.) Tj ET
+BT /F2 9.1 Tf 0.060 0.440 0.380 rg 1 0 0 1 50.00 425.99 Tm (-) Tj ET
+BT /F1 9.1 Tf 0.150 0.180 0.210 rg 1 0 0 1 60.00 425.99 Tm (Automated GPU inference clusters on GCP Kubernetes \(GKE\) with Terraform, Prometheus, Grafana, and GitLab) Tj ET
+BT /F1 9.1 Tf 0.150 0.180 0.210 rg 1 0 0 1 60.00 413.19 Tm (CI.) Tj ET
+BT /F2 9.8 Tf 0.060 0.090 0.120 rg 1 0 0 1 46.00 395.39 Tm (Senior Data & ML Engineer  -  NordicQuant Analytics) Tj ET
+BT /F1 8.7 Tf 0.350 0.400 0.460 rg 1 0 0 1 46.00 382.89 Tm (Stockholm, Sweden  |  Jan 2020 - Mar 2023) Tj ET
+BT /F2 9.1 Tf 0.060 0.440 0.380 rg 1 0 0 1 50.00 369.89 Tm (-) Tj ET
+BT /F1 9.1 Tf 0.150 0.180 0.210 rg 1 0 0 1 60.00 369.89 Tm (Engineered petabyte-scale batch ETL and Data Warehousing workflows using Apache Spark \(PySpark\), Apache) Tj ET
+BT /F1 9.1 Tf 0.150 0.180 0.210 rg 1 0 0 1 60.00 357.09 Tm (Airflow, dbt, and Snowflake on Databricks.) Tj ET
+BT /F2 9.1 Tf 0.060 0.440 0.380 rg 1 0 0 1 50.00 344.29 Tm (-) Tj ET
+BT /F1 9.1 Tf 0.150 0.180 0.210 rg 1 0 0 1 60.00 344.29 Tm (Developed predictive churn and forecasting models in TensorFlow, scikit-learn, Pandas, NumPy, and SciPy,) Tj ET
+BT /F1 9.1 Tf 0.150 0.180 0.210 rg 1 0 0 1 60.00 331.49 Tm (validated with automated pytest suites.) Tj ET
+BT /F2 9.1 Tf 0.060 0.440 0.380 rg 1 0 0 1 50.00 318.69 Tm (-) Tj ET
+BT /F1 9.1 Tf 0.150 0.180 0.210 rg 1 0 0 1 60.00 318.69 Tm (Migrated legacy reporting tables into BigQuery and built executive KPI dashboards in Tableau, cutting) Tj ET
+BT /F1 9.1 Tf 0.150 0.180 0.210 rg 1 0 0 1 60.00 305.89 Tm (analytical query costs by 48%.) Tj ET
+BT /F2 9.8 Tf 0.060 0.090 0.120 rg 1 0 0 1 46.00 288.09 Tm (Data Scientist  -  Helvetia MedTech) Tj ET
+BT /F1 8.7 Tf 0.350 0.400 0.460 rg 1 0 0 1 46.00 275.59 Tm (Basel, Switzerland  |  Jul 2018 - Dec 2019) Tj ET
+BT /F2 9.1 Tf 0.060 0.440 0.380 rg 1 0 0 1 50.00 262.59 Tm (-) Tj ET
+BT /F1 9.1 Tf 0.150 0.180 0.210 rg 1 0 0 1 60.00 262.59 Tm (Built clinical text extraction and diagnostic imaging prototypes in Python, scikit-learn, TensorFlow, and) Tj ET
+BT /F1 9.1 Tf 0.150 0.180 0.210 rg 1 0 0 1 60.00 249.79 Tm (Jupyter notebooks.) Tj ET
+BT /F2 9.1 Tf 0.060 0.440 0.380 rg 1 0 0 1 50.00 236.99 Tm (-) Tj ET
+BT /F1 9.1 Tf 0.150 0.180 0.210 rg 1 0 0 1 60.00 236.99 Tm (Partnered with hospital data teams to standardize SQL data marts and reproducible ML evaluation) Tj ET
+BT /F1 9.1 Tf 0.150 0.180 0.210 rg 1 0 0 1 60.00 224.19 Tm (benchmarks.) Tj ET
+BT /F2 10.2 Tf 0.060 0.440 0.380 rg 1 0 0 1 46.00 198.39 Tm (EDUCATION & CERTIFICATIONS) Tj ET
+0.060 0.440 0.380 RG 0.80 w 46.00 193.89 m 549.28 193.89 l S
+BT /F2 9.1 Tf 0.060 0.440 0.380 rg 1 0 0 1 50.00 181.39 Tm (-) Tj ET
+BT /F1 9.1 Tf 0.150 0.180 0.210 rg 1 0 0 1 60.00 181.39 Tm (M.Sc. in Data Science & Machine Learning - ETH Zurich \(2016 - 2018\)) Tj ET
+BT /F2 9.1 Tf 0.060 0.440 0.380 rg 1 0 0 1 50.00 168.59 Tm (-) Tj ET
+BT /F1 9.1 Tf 0.150 0.180 0.210 rg 1 0 0 1 60.00 168.59 Tm (B.Sc. in Applied Mathematics - University of Basel \(2013 - 2016\)) Tj ET
+BT /F2 9.1 Tf 0.060 0.440 0.380 rg 1 0 0 1 50.00 155.79 Tm (-) Tj ET
+BT /F1 9.1 Tf 0.150 0.180 0.210 rg 1 0 0 1 60.00 155.79 Tm (Google Cloud Professional Machine Learning Engineer \(2024\)) Tj ET
+BT /F2 10.2 Tf 0.060 0.440 0.380 rg 1 0 0 1 46.00 134.99 Tm (LANGUAGES) Tj ET
+0.060 0.440 0.380 RG 0.80 w 46.00 130.49 m 549.28 130.49 l S
+BT /F1 9.3 Tf 0.150 0.180 0.210 rg 1 0 0 1 46.00 117.99 Tm (English \(Fluent\), Mandarin \(Native\), German \(Professional / B2\)) Tj ET
+endstream
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000191 00000 n 
+0000000266 00000 n 
+0000000408 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+8033
+%%EOF

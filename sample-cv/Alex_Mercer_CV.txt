@@ -1,0 +1,37 @@
+ALEX MERCER
+Senior Full-Stack Software Engineer
+Berlin, Germany (Remote / Hybrid) | alex.mercer.dev@example.com | +49 151 0123 4567
+GitHub: github.com/alexmercer-dev | LinkedIn: linkedin.com/in/alexmercer-dev
+
+PROFESSIONAL SUMMARY
+Senior Full-Stack Engineer with 7+ years of experience designing, building, and scaling production web applications, distributed backend services, and cloud-native infrastructure. Deep expertise in TypeScript, React, Next.js, Node.js, Python, PostgreSQL, and AWS. Proven track record leading frontend architecture migrations, optimizing API latency, and automating CI/CD workflows.
+
+TECHNICAL SKILLS
+- Frontend: TypeScript, JavaScript, React, Next.js, HTML, CSS, Tailwind CSS, Redux, Zustand, TanStack Query, Vite, Accessibility, Storybook
+- Backend & APIs: Node.js, Express.js, NestJS, Python, FastAPI, GraphQL, REST API, WebSockets, OAuth
+- Databases & Data: PostgreSQL, MongoDB, Redis
+- Cloud, DevOps & Testing: AWS, Docker, Kubernetes, Terraform, GitHub Actions, Linux, Vitest, Jest, Playwright
+
+WORK EXPERIENCE
+
+Senior Full-Stack Engineer | CloudScale Systems, Berlin, Germany (Mar 2023 - Present)
+- Architected a multi-tenant B2B analytics platform using TypeScript, React, Next.js, TanStack Query, and Tailwind CSS, reducing initial page load time by 42%.
+- Built and scaled Node.js (NestJS) and Python (FastAPI) microservices serving 15M+ daily REST API and GraphQL requests with 99.95% uptime.
+- Optimized PostgreSQL schemas and introduced Redis caching layers, cutting p95 API latency from 380ms to 65ms.
+- Provisioned AWS infrastructure with Terraform, containerized services with Docker and Kubernetes, and automated Vitest and Playwright pipelines in GitHub Actions.
+
+Full-Stack Software Engineer | FinFlow Technologies, Munich, Germany (Jun 2020 - Feb 2023)
+- Developed customer-facing financial dashboards and onboarding flows in React, TypeScript, Redux, and Zustand following WCAG Accessibility standards.
+- Implemented secure backend services with Express.js, PostgreSQL, MongoDB, WebSockets, and OAuth 2.0 authentication.
+- Reduced production regressions by 55% by establishing unit, integration, and end-to-end testing in Jest and Playwright alongside Vite build tooling.
+
+Frontend Developer | PixelCraft Digital, Hamburg, Germany (Sep 2018 - May 2020)
+- Delivered responsive web applications in JavaScript, HTML, CSS, and React, backed by a reusable Storybook design system.
+- Integrated REST API endpoints and reduced bundle size by 30% through code splitting and asset optimization.
+
+EDUCATION & CERTIFICATIONS
+- B.Sc. in Computer Science, Technical University of Munich (2014 - 2018)
+- AWS Certified Solutions Architect - Associate (2024)
+
+LANGUAGES
+English (Fluent / C2), German (Upper-Intermediate / B2), Russian (Native)

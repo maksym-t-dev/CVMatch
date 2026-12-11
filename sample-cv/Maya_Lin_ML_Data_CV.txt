@@ -1,0 +1,37 @@
+MAYA LIN
+Staff Data & Machine Learning Engineer
+Zurich, Switzerland (Hybrid / Remote) | maya.lin.ml@example.com | +41 44 580 12 90
+GitHub: github.com/mayalin-ml | LinkedIn: linkedin.com/in/mayalin-ml
+
+EXECUTIVE SUMMARY
+Staff Data & Machine Learning Engineer with 8+ years of experience building large-scale ETL pipelines, real-time streaming analytics, and production LLM and Deep Learning systems. Specialized in PyTorch, Hugging Face, RAG architectures, Apache Spark, Snowflake, and GCP MLOps infrastructure. Proven track record taking models from Jupyter experimentation to low-latency serving at scale.
+
+CORE COMPETENCIES
+- Machine Learning & GenAI: Machine Learning, Deep Learning, LLM, RAG, LangChain, LlamaIndex, Hugging Face, PyTorch, TensorFlow, scikit-learn, NLP, Computer Vision, MLflow, Vector Databases (Pinecone, Qdrant, pgvector)
+- Data Engineering & Warehousing: Python, SQL, Pandas, NumPy, SciPy, Jupyter, Apache Spark, Apache Airflow, Apache Flink, dbt, Databricks, ETL, Data Warehousing, Snowflake, BigQuery, ClickHouse, Apache Kafka, Tableau
+- Cloud, MLOps & Quality: GCP, Docker, Kubernetes, Terraform, Prometheus, Grafana, GitLab CI, pytest
+
+PROFESSIONAL EXPERIENCE
+
+Staff Machine Learning & Data Engineer | AlpineAI Labs, Zurich, Switzerland (Apr 2023 - Present)
+- Designed and deployed enterprise RAG and LLM orchestration pipelines using LangChain, LlamaIndex, Hugging Face transformers, and Qdrant Vector Databases, improving answer groundedness by 34%.
+- Fine-tuned domain-specific NLP and Computer Vision models in PyTorch, tracking experiments, model lineage, and evaluations with MLflow.
+- Built streaming feature stores with Apache Flink, Apache Kafka, and ClickHouse serving real-time fraud and personalization scoring under 25ms p99.
+- Automated GPU inference clusters on GCP Kubernetes (GKE) with Terraform, Prometheus, Grafana, and GitLab CI.
+
+Senior Data & ML Engineer | NordicQuant Analytics, Stockholm, Sweden (Jan 2020 - Mar 2023)
+- Engineered petabyte-scale batch ETL and Data Warehousing workflows using Apache Spark (PySpark), Apache Airflow, dbt, and Snowflake on Databricks.
+- Developed predictive churn and forecasting models in TensorFlow, scikit-learn, Pandas, NumPy, and SciPy, validated with automated pytest suites.
+- Migrated legacy reporting tables into BigQuery and built executive KPI dashboards in Tableau, cutting analytical query costs by 48%.
+
+Data Scientist | Helvetia MedTech, Basel, Switzerland (Jul 2018 - Dec 2019)
+- Built clinical text extraction and diagnostic imaging prototypes in Python, scikit-learn, TensorFlow, and Jupyter notebooks.
+- Partnered with hospital data teams to standardize SQL data marts and reproducible ML evaluation benchmarks.
+
+EDUCATION & PUBLICATIONS
+- M.Sc. in Data Science & Machine Learning, ETH Zurich (2016 - 2018)
+- B.Sc. in Applied Mathematics, University of Basel (2013 - 2016)
+- Google Cloud Professional Machine Learning Engineer (2024)
+
+LANGUAGES
+English (Fluent), Mandarin (Native), German (Professional / B2)

@@ -1,0 +1,102 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 7192 >>
+stream
+BT /F2 20 Tf 0.060 0.090 0.150 rg 1 0 0 1 48.00 791.89 Tm (ALEX MERCER) Tj ET
+BT /F2 11.5 Tf 0.080 0.320 0.560 rg 1 0 0 1 48.00 773.89 Tm (Senior Full-Stack Software Engineer) Tj ET
+BT /F1 9 Tf 0.320 0.360 0.420 rg 1 0 0 1 48.00 758.89 Tm (Berlin, Germany \(Remote / Hybrid\)  |  alex.mercer.dev@example.com  |  +49 151 0123 4567) Tj ET
+BT /F1 9 Tf 0.320 0.360 0.420 rg 1 0 0 1 48.00 746.89 Tm (GitHub: github.com/alexmercer-dev  |  LinkedIn: linkedin.com/in/alexmercer-dev) Tj ET
+BT /F2 10.5 Tf 0.080 0.320 0.560 rg 1 0 0 1 48.00 728.89 Tm (PROFESSIONAL SUMMARY) Tj ET
+0.080 0.320 0.560 RG 0.80 w 48.00 723.89 m 547.28 723.89 l S
+BT /F1 9.5 Tf 0.150 0.180 0.220 rg 1 0 0 1 48.00 710.89 Tm (Senior Full-Stack Engineer with 7+ years of experience designing, building, and scaling production web) Tj ET
+BT /F1 9.5 Tf 0.150 0.180 0.220 rg 1 0 0 1 48.00 697.39 Tm (applications, distributed backend services, and cloud-native infrastructure. Deep expertise in) Tj ET
+BT /F1 9.5 Tf 0.150 0.180 0.220 rg 1 0 0 1 48.00 683.89 Tm (TypeScript, React, Next.js, Node.js, Python, PostgreSQL, and AWS. Proven track record leading frontend) Tj ET
+BT /F1 9.5 Tf 0.150 0.180 0.220 rg 1 0 0 1 48.00 670.39 Tm (architecture migrations, optimizing API latency, and automating CI/CD workflows.) Tj ET
+BT /F2 10.5 Tf 0.080 0.320 0.560 rg 1 0 0 1 48.00 646.89 Tm (TECHNICAL SKILLS) Tj ET
+0.080 0.320 0.560 RG 0.80 w 48.00 641.89 m 547.28 641.89 l S
+BT /F2 9.3 Tf 0.080 0.320 0.560 rg 1 0 0 1 52.00 628.89 Tm (-) Tj ET
+BT /F1 9.3 Tf 0.150 0.180 0.220 rg 1 0 0 1 62.00 628.89 Tm (Frontend: TypeScript, JavaScript, React, Next.js, HTML, CSS, Tailwind CSS, Redux, Zustand, TanStack) Tj ET
+BT /F1 9.3 Tf 0.150 0.180 0.220 rg 1 0 0 1 62.00 615.69 Tm (Query, Vite, Accessibility, Storybook) Tj ET
+BT /F2 9.3 Tf 0.080 0.320 0.560 rg 1 0 0 1 52.00 602.49 Tm (-) Tj ET
+BT /F1 9.3 Tf 0.150 0.180 0.220 rg 1 0 0 1 62.00 602.49 Tm (Backend & APIs: Node.js, Express.js, NestJS, Python, FastAPI, GraphQL, REST API, WebSockets, OAuth) Tj ET
+BT /F2 9.3 Tf 0.080 0.320 0.560 rg 1 0 0 1 52.00 589.29 Tm (-) Tj ET
+BT /F1 9.3 Tf 0.150 0.180 0.220 rg 1 0 0 1 62.00 589.29 Tm (Databases & Data: PostgreSQL, MongoDB, Redis) Tj ET
+BT /F2 9.3 Tf 0.080 0.320 0.560 rg 1 0 0 1 52.00 576.09 Tm (-) Tj ET
+BT /F1 9.3 Tf 0.150 0.180 0.220 rg 1 0 0 1 62.00 576.09 Tm (Cloud, DevOps & Testing: AWS, Docker, Kubernetes, Terraform, GitHub Actions, Linux, Vitest, Jest,) Tj ET
+BT /F1 9.3 Tf 0.150 0.180 0.220 rg 1 0 0 1 62.00 562.89 Tm (Playwright) Tj ET
+BT /F2 10.5 Tf 0.080 0.320 0.560 rg 1 0 0 1 48.00 539.69 Tm (WORK EXPERIENCE) Tj ET
+0.080 0.320 0.560 RG 0.80 w 48.00 534.69 m 547.28 534.69 l S
+BT /F2 10 Tf 0.060 0.090 0.150 rg 1 0 0 1 48.00 521.69 Tm (Senior Full-Stack Engineer  -  CloudScale Systems) Tj ET
+BT /F1 8.8 Tf 0.350 0.400 0.460 rg 1 0 0 1 48.00 508.69 Tm (Berlin, Germany  |  Mar 2023 - Present) Tj ET
+BT /F2 9.3 Tf 0.080 0.320 0.560 rg 1 0 0 1 52.00 494.69 Tm (-) Tj ET
+BT /F1 9.3 Tf 0.150 0.180 0.220 rg 1 0 0 1 62.00 494.69 Tm (Architected a multi-tenant B2B analytics platform using TypeScript, React, Next.js, TanStack Query,) Tj ET
+BT /F1 9.3 Tf 0.150 0.180 0.220 rg 1 0 0 1 62.00 481.49 Tm (and Tailwind CSS, reducing initial page load time by 42%.) Tj ET
+BT /F2 9.3 Tf 0.080 0.320 0.560 rg 1 0 0 1 52.00 468.29 Tm (-) Tj ET
+BT /F1 9.3 Tf 0.150 0.180 0.220 rg 1 0 0 1 62.00 468.29 Tm (Built and scaled Node.js \(NestJS\) and Python \(FastAPI\) microservices serving 15M+ daily REST API and) Tj ET
+BT /F1 9.3 Tf 0.150 0.180 0.220 rg 1 0 0 1 62.00 455.09 Tm (GraphQL requests with 99.95% uptime.) Tj ET
+BT /F2 9.3 Tf 0.080 0.320 0.560 rg 1 0 0 1 52.00 441.89 Tm (-) Tj ET
+BT /F1 9.3 Tf 0.150 0.180 0.220 rg 1 0 0 1 62.00 441.89 Tm (Optimized PostgreSQL schemas and introduced Redis caching layers, cutting p95 API latency from 380ms) Tj ET
+BT /F1 9.3 Tf 0.150 0.180 0.220 rg 1 0 0 1 62.00 428.69 Tm (to 65ms.) Tj ET
+BT /F2 9.3 Tf 0.080 0.320 0.560 rg 1 0 0 1 52.00 415.49 Tm (-) Tj ET
+BT /F1 9.3 Tf 0.150 0.180 0.220 rg 1 0 0 1 62.00 415.49 Tm (Provisioned AWS infrastructure with Terraform, containerized services with Docker and Kubernetes, and) Tj ET
+BT /F1 9.3 Tf 0.150 0.180 0.220 rg 1 0 0 1 62.00 402.29 Tm (automated Vitest and Playwright pipelines in GitHub Actions.) Tj ET
+BT /F2 10 Tf 0.060 0.090 0.150 rg 1 0 0 1 48.00 383.09 Tm (Full-Stack Software Engineer  -  FinFlow Technologies) Tj ET
+BT /F1 8.8 Tf 0.350 0.400 0.460 rg 1 0 0 1 48.00 370.09 Tm (Munich, Germany  |  Jun 2020 - Feb 2023) Tj ET
+BT /F2 9.3 Tf 0.080 0.320 0.560 rg 1 0 0 1 52.00 356.09 Tm (-) Tj ET
+BT /F1 9.3 Tf 0.150 0.180 0.220 rg 1 0 0 1 62.00 356.09 Tm (Developed customer-facing financial dashboards and onboarding flows in React, TypeScript, Redux, and) Tj ET
+BT /F1 9.3 Tf 0.150 0.180 0.220 rg 1 0 0 1 62.00 342.89 Tm (Zustand following WCAG Accessibility standards.) Tj ET
+BT /F2 9.3 Tf 0.080 0.320 0.560 rg 1 0 0 1 52.00 329.69 Tm (-) Tj ET
+BT /F1 9.3 Tf 0.150 0.180 0.220 rg 1 0 0 1 62.00 329.69 Tm (Implemented secure backend services with Express.js, PostgreSQL, MongoDB, WebSockets, and OAuth 2.0) Tj ET
+BT /F1 9.3 Tf 0.150 0.180 0.220 rg 1 0 0 1 62.00 316.49 Tm (authentication.) Tj ET
+BT /F2 9.3 Tf 0.080 0.320 0.560 rg 1 0 0 1 52.00 303.29 Tm (-) Tj ET
+BT /F1 9.3 Tf 0.150 0.180 0.220 rg 1 0 0 1 62.00 303.29 Tm (Reduced production regressions by 55% by establishing unit, integration, and end-to-end testing in) Tj ET
+BT /F1 9.3 Tf 0.150 0.180 0.220 rg 1 0 0 1 62.00 290.09 Tm (Jest and Playwright alongside Vite build tooling.) Tj ET
+BT /F2 10 Tf 0.060 0.090 0.150 rg 1 0 0 1 48.00 270.89 Tm (Frontend Developer  -  PixelCraft Digital) Tj ET
+BT /F1 8.8 Tf 0.350 0.400 0.460 rg 1 0 0 1 48.00 257.89 Tm (Hamburg, Germany  |  Sep 2018 - May 2020) Tj ET
+BT /F2 9.3 Tf 0.080 0.320 0.560 rg 1 0 0 1 52.00 243.89 Tm (-) Tj ET
+BT /F1 9.3 Tf 0.150 0.180 0.220 rg 1 0 0 1 62.00 243.89 Tm (Delivered responsive web applications in JavaScript, HTML, CSS, and React, backed by a reusable) Tj ET
+BT /F1 9.3 Tf 0.150 0.180 0.220 rg 1 0 0 1 62.00 230.69 Tm (Storybook design system.) Tj ET
+BT /F2 9.3 Tf 0.080 0.320 0.560 rg 1 0 0 1 52.00 217.49 Tm (-) Tj ET
+BT /F1 9.3 Tf 0.150 0.180 0.220 rg 1 0 0 1 62.00 217.49 Tm (Integrated REST API endpoints and reduced bundle size by 30% through code splitting and asset) Tj ET
+BT /F1 9.3 Tf 0.150 0.180 0.220 rg 1 0 0 1 62.00 204.29 Tm (optimization.) Tj ET
+BT /F2 10.5 Tf 0.080 0.320 0.560 rg 1 0 0 1 48.00 175.09 Tm (EDUCATION & CERTIFICATIONS) Tj ET
+0.080 0.320 0.560 RG 0.80 w 48.00 170.09 m 547.28 170.09 l S
+BT /F2 9.3 Tf 0.080 0.320 0.560 rg 1 0 0 1 52.00 157.09 Tm (-) Tj ET
+BT /F1 9.3 Tf 0.150 0.180 0.220 rg 1 0 0 1 62.00 157.09 Tm (B.Sc. in Computer Science - Technical University of Munich \(2014 - 2018\)) Tj ET
+BT /F2 9.3 Tf 0.080 0.320 0.560 rg 1 0 0 1 52.00 143.89 Tm (-) Tj ET
+BT /F1 9.3 Tf 0.150 0.180 0.220 rg 1 0 0 1 62.00 143.89 Tm (AWS Certified Solutions Architect - Associate \(2024\)) Tj ET
+BT /F2 10.5 Tf 0.080 0.320 0.560 rg 1 0 0 1 48.00 120.69 Tm (LANGUAGES) Tj ET
+0.080 0.320 0.560 RG 0.80 w 48.00 115.69 m 547.28 115.69 l S
+BT /F1 9.5 Tf 0.150 0.180 0.220 rg 1 0 0 1 48.00 102.69 Tm (English \(Fluent / C2\), German \(Upper-Intermediate / B2\), Russian \(Native\)) Tj ET
+endstream
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000191 00000 n 
+0000000266 00000 n 
+0000000408 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+7652
+%%EOF
