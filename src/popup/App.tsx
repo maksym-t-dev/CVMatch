@@ -917,11 +917,11 @@ export default function App() {
                 <Briefcase className="h-5 w-5" />
               </div>
               <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                No job posting detected yet
+                Ready to analyze this page
               </h2>
               <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-                Open a job description on LinkedIn Jobs or any career site, or trigger a manual
-                scan of the active tab.
+                LinkedIn Jobs are scanned automatically. On Djinni, Indeed, Glassdoor, Greenhouse, or
+                company career pages, click <strong>Scan This Page</strong> below.
               </p>
 
               <div className="mt-4 flex flex-col gap-2">

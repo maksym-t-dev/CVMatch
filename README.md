@@ -25,8 +25,8 @@
 - **100% Local Real-Time Skill Matching**
   - Uses a built-in skill taxonomy and alias normalizer (`React` / `React.js`, `PostgreSQL` / `Postgres`, `Node.js` / `Node`, etc.) to calculate a transparent match score with zero backend or telemetry.
 - **LinkedIn Auto-Detection + Any-Site Scan**
-  - Automatically analyzes job postings while browsing LinkedIn Jobs.
-  - Supports manual 1-click scanning (`Scan This Page`) on any company career portal or job board.
+  - Automatically analyzes job postings while browsing **LinkedIn Jobs**.
+  - Works on any other tech &amp; design job board or career site (**Djinni, DOU, Indeed, Glassdoor, Wellfound, Dribbble/Behance Jobs, Greenhouse, Lever**, etc.) — just click **Scan This Page** in the Popup.
 - **On-Page Keyword Highlights**
   - Highlights **matched CV skills** in emerald and **missing skill gaps** in rose/amber directly inside the job description (can be toggled on/off anytime).
 - **Floating Shadow DOM Match HUD**
@@ -104,7 +104,7 @@ You can either download the pre-built release archives (`cvmatch-chrome-v*.zip` 
 2. Upload your PDF resume (or try one of the included sample resumes in `sample-cv/`: `Alex_Mercer_CV.pdf` or `Maya_Lin_ML_Data_CV.pdf`).
 3. Review the extracted skills, add any custom skills if needed, and click **Save Resume**.
 4. *(Optional)* Switch to the **Optional BYOK AI** tab to add a Google Gemini or OpenAI agent and verify it with **Test Connection**.
-5. Visit any job posting on **LinkedIn Jobs** (auto-analyzed) or another job board and click **Scan This Page** in the Popup.
+5. Open a job posting: **LinkedIn Jobs** is analyzed automatically; on any other job board or career page, open the Popup and click **Scan This Page**.
 
 ---
 
