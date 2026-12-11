@@ -141,4 +141,4 @@ CVMatch/
 
 ## License
 
-Released under the [MIT License](LICENSE).
+Released under the [MIT License](LICENSE). Production extension builds (`dist/chrome` and `dist/firefox`) automatically bundle `LICENSE` and `THIRD_PARTY_LICENSES.txt` for runtime dependencies.

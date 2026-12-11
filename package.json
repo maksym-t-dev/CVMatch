@@ -2,6 +2,7 @@
   "name": "cvmatch",
   "version": "1.0.0",
   "license": "MIT",
+  "author": "Maksym Tropnikov",
   "private": true,
   "type": "module",
   "description": "Chrome & Firefox MV3 browser extension for matching job descriptions against your CV and highlighting skill gaps in real time.",

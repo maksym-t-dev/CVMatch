@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { build } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -49,6 +49,75 @@ function createBaseManifest() {
       },
     ],
   };
+}
+
+const LICENSE_FILENAMES = ['LICENSE', 'LICENSE.md', 'LICENSE.txt', 'license', 'license.md'];
+
+/**
+ * Recursively collects direct and transitive runtime dependencies from `package.json`.
+ */
+function collectRuntimeDependencies(rootDir) {
+  const rootPkg = JSON.parse(readFileSync(join(rootDir, 'package.json'), 'utf8'));
+  const queue = Object.keys(rootPkg.dependencies ?? {});
+  const visited = new Map();
+
+  while (queue.length > 0) {
+    const name = queue.shift();
+    if (!name || visited.has(name)) continue;
+
+    const depDir = resolve(rootDir, 'node_modules', ...name.split('/'));
+    const depPkgPath = join(depDir, 'package.json');
+    if (!existsSync(depPkgPath)) {
+      throw new Error(`Missing package.json for runtime dependency "${name}" at ${depPkgPath}`);
+    }
+
+    const depPkg = JSON.parse(readFileSync(depPkgPath, 'utf8'));
+    visited.set(name, {
+      name,
+      version: depPkg.version ?? 'unknown',
+      license: typeof depPkg.license === 'string' ? depPkg.license : JSON.stringify(depPkg.license ?? 'UNKNOWN'),
+      dir: depDir,
+    });
+
+    for (const child of Object.keys(depPkg.dependencies ?? {})) {
+      if (!visited.has(child)) {
+        queue.push(child);
+      }
+    }
+  }
+
+  return Array.from(visited.values()).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * Builds the contents of THIRD_PARTY_LICENSES.txt for all bundled runtime dependencies.
+ */
+function buildThirdPartyLicensesText(rootDir) {
+  const deps = collectRuntimeDependencies(rootDir);
+  const header = [
+    'THIRD-PARTY SOFTWARE NOTICES AND INFORMATION',
+    '',
+    'CVMatch bundles code from the following open-source runtime packages.',
+    'Original copyright notices and license texts are preserved below.',
+  ].join('\n');
+
+  const sections = deps.map((dep) => {
+    const licenseFile = LICENSE_FILENAMES.map((filename) => join(dep.dir, filename)).find((p) => existsSync(p));
+    if (!licenseFile) {
+      throw new Error(`Missing license file for runtime dependency "${dep.name}" in ${dep.dir}`);
+    }
+
+    const licenseText = readFileSync(licenseFile, 'utf8').trim();
+    return [
+      '='.repeat(80),
+      `Package: ${dep.name}@${dep.version}`,
+      `License: ${dep.license}`,
+      '',
+      licenseText,
+    ].join('\n');
+  });
+
+  return `${header}\n\n${sections.join('\n\n')}\n`;
 }
 
 async function runBuild() {
@@ -134,6 +203,13 @@ async function runBuild() {
   if (existsSync(iconsSrc)) {
     cpSync(iconsSrc, join(DIST_CHROME, 'icons'), { recursive: true });
   }
+
+  const rootLicenseSrc = resolve(ROOT, 'LICENSE');
+  if (!existsSync(rootLicenseSrc)) {
+    throw new Error(`Missing LICENSE file at ${rootLicenseSrc}`);
+  }
+  cpSync(rootLicenseSrc, join(DIST_CHROME, 'LICENSE'));
+  writeFileSync(join(DIST_CHROME, 'THIRD_PARTY_LICENSES.txt'), buildThirdPartyLicensesText(ROOT), 'utf8');
 
   const chromeManifest = {
     ...createBaseManifest(),
