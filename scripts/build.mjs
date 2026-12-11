@@ -6,8 +6,9 @@ import tailwindcss from '@tailwindcss/vite';
 
 const ROOT = process.cwd();
 const ROOT_PKG = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8'));
-const DIST_CHROME = resolve(ROOT, 'dist/chrome');
+const DIST_EDGE = resolve(ROOT, 'dist/edge');
 const DIST_FIREFOX = resolve(ROOT, 'dist/firefox');
+const DIST_OPERA = resolve(ROOT, 'dist/opera');
 
 function createBaseManifest() {
   return {
@@ -125,7 +126,7 @@ function buildThirdPartyLicensesText(rootDir) {
 
 async function runBuild() {
   rmSync(resolve(ROOT, 'dist'), { recursive: true, force: true });
-  mkdirSync(DIST_CHROME, { recursive: true });
+  mkdirSync(DIST_EDGE, { recursive: true });
 
   console.log('1/4 Building Popup & Options UI...');
   await build({
@@ -133,7 +134,7 @@ async function runBuild() {
     base: './',
     plugins: [react(), tailwindcss()],
     build: {
-      outDir: DIST_CHROME,
+      outDir: DIST_EDGE,
       emptyOutDir: false,
       rollupOptions: {
         input: {
@@ -152,7 +153,7 @@ async function runBuild() {
       'process.env.NODE_ENV': JSON.stringify('production'),
     },
     build: {
-      outDir: DIST_CHROME,
+      outDir: DIST_EDGE,
       emptyOutDir: false,
       lib: {
         entry: resolve(ROOT, 'src/content/index.ts'),
@@ -176,7 +177,7 @@ async function runBuild() {
       'process.env.NODE_ENV': JSON.stringify('production'),
     },
     build: {
-      outDir: DIST_CHROME,
+      outDir: DIST_EDGE,
       emptyOutDir: false,
       lib: {
         entry: resolve(ROOT, 'src/background/index.ts'),
@@ -192,9 +193,9 @@ async function runBuild() {
     },
   });
 
-  console.log('4/4 Copying static assets and generating Chrome & Firefox manifests...');
+  console.log('4/4 Copying static assets and generating Edge, Firefox & Opera manifests...');
   const pdfWorkerSrc = resolve(ROOT, 'node_modules/pdfjs-dist/build/pdf.worker.min.mjs');
-  const assetsDir = join(DIST_CHROME, 'assets');
+  const assetsDir = join(DIST_EDGE, 'assets');
   mkdirSync(assetsDir, { recursive: true });
   if (existsSync(pdfWorkerSrc)) {
     cpSync(pdfWorkerSrc, join(assetsDir, 'pdf.worker.min.mjs'));
@@ -204,26 +205,30 @@ async function runBuild() {
 
   const iconsSrc = resolve(ROOT, 'public/icons');
   if (existsSync(iconsSrc)) {
-    cpSync(iconsSrc, join(DIST_CHROME, 'icons'), { recursive: true });
+    cpSync(iconsSrc, join(DIST_EDGE, 'icons'), { recursive: true });
   }
 
   const rootLicenseSrc = resolve(ROOT, 'LICENSE');
   if (!existsSync(rootLicenseSrc)) {
     throw new Error(`Missing LICENSE file at ${rootLicenseSrc}`);
   }
-  cpSync(rootLicenseSrc, join(DIST_CHROME, 'LICENSE'));
-  writeFileSync(join(DIST_CHROME, 'THIRD_PARTY_LICENSES.txt'), buildThirdPartyLicensesText(ROOT), 'utf8');
+  cpSync(rootLicenseSrc, join(DIST_EDGE, 'LICENSE'));
+  writeFileSync(join(DIST_EDGE, 'THIRD_PARTY_LICENSES.txt'), buildThirdPartyLicensesText(ROOT), 'utf8');
 
-  const chromeManifest = {
+  const chromiumManifest = {
     ...createBaseManifest(),
     background: {
       service_worker: 'background.js',
     },
   };
-  writeFileSync(join(DIST_CHROME, 'manifest.json'), JSON.stringify(chromeManifest, null, 2));
+  writeFileSync(join(DIST_EDGE, 'manifest.json'), JSON.stringify(chromiumManifest, null, 2));
 
-  // Mirror to Firefox build with Firefox MV3 background.scripts & gecko metadata
-  cpSync(DIST_CHROME, DIST_FIREFOX, { recursive: true });
+  // Mirror to Opera build (Chromium MV3 service_worker — 100% free Opera Add-ons store)
+  cpSync(DIST_EDGE, DIST_OPERA, { recursive: true });
+  writeFileSync(join(DIST_OPERA, 'manifest.json'), JSON.stringify(chromiumManifest, null, 2));
+
+  // Mirror to Firefox build with Firefox MV3 background.scripts & gecko metadata (100% free AMO store)
+  cpSync(DIST_EDGE, DIST_FIREFOX, { recursive: true });
   const firefoxManifest = {
     ...createBaseManifest(),
     background: {
@@ -241,7 +246,7 @@ async function runBuild() {
   };
   writeFileSync(join(DIST_FIREFOX, 'manifest.json'), JSON.stringify(firefoxManifest, null, 2));
 
-  console.log('Build complete: dist/chrome and dist/firefox');
+  console.log('Build complete: dist/edge, dist/firefox, and dist/opera');
 }
 
 runBuild().catch((err) => {

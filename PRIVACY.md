@@ -2,7 +2,7 @@
 
 **Effective Date:** December 2026
 
-CVMatch is a **100% local-first** open-source browser extension for Chrome and Firefox. It has **no developer backend**, **no analytics**, **no telemetry**, **no tracking**, and **no advertisements**.
+CVMatch is a **100% local-first** open-source browser extension for Microsoft Edge, Firefox, and Opera (and other Chromium-based browsers). It has **no developer backend**, **no analytics**, **no telemetry**, **no tracking**, and **no advertisements**.
 
 ---
 

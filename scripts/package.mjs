@@ -132,11 +132,53 @@ function createZipArchive(sourceDir, outZipPath) {
   return { fileCount: files.length, bytes: archive.length };
 }
 
+function validateTargetBundle(target) {
+  const requiredFiles = [
+    'manifest.json',
+    'background.js',
+    'content.js',
+    'popup.html',
+    'options.html',
+    'LICENSE',
+    'THIRD_PARTY_LICENSES.txt',
+    'assets/pdf.worker.min.mjs',
+    'icons/icon-16.png',
+    'icons/icon-32.png',
+    'icons/icon-48.png',
+    'icons/icon-128.png',
+  ];
+
+  for (const rel of requiredFiles) {
+    const abs = join(target.dir, rel);
+    if (!existsSync(abs)) {
+      throw new Error(`Missing required file "${rel}" in ${target.name} bundle at ${abs}`);
+    }
+  }
+
+  const manifest = JSON.parse(readFileSync(join(target.dir, 'manifest.json'), 'utf8'));
+  if (manifest.manifest_version !== 3) {
+    throw new Error(`Invalid manifest_version in ${target.name}: expected 3`);
+  }
+  if (manifest.version !== PKG.version) {
+    throw new Error(`Version mismatch in ${target.name} manifest: ${manifest.version} !== ${PKG.version}`);
+  }
+  if (target.name === 'firefox') {
+    if (!Array.isArray(manifest.background?.scripts) || !manifest.browser_specific_settings?.gecko?.id) {
+      throw new Error('Firefox manifest missing background.scripts or browser_specific_settings.gecko.id');
+    }
+  } else {
+    if (manifest.background?.service_worker !== 'background.js') {
+      throw new Error(`${target.name} manifest missing background.service_worker`);
+    }
+  }
+}
+
 function runPackage() {
   const version = PKG.version;
   const targets = [
-    { name: 'chrome', dir: resolve(ROOT, 'dist/chrome'), out: resolve(ROOT, `dist/cvmatch-chrome-v${version}.zip`) },
+    { name: 'edge', dir: resolve(ROOT, 'dist/edge'), out: resolve(ROOT, `dist/cvmatch-edge-v${version}.zip`) },
     { name: 'firefox', dir: resolve(ROOT, 'dist/firefox'), out: resolve(ROOT, `dist/cvmatch-firefox-v${version}.zip`) },
+    { name: 'opera', dir: resolve(ROOT, 'dist/opera'), out: resolve(ROOT, `dist/cvmatch-opera-v${version}.zip`) },
   ];
 
   for (const target of targets) {
@@ -145,6 +187,7 @@ function runPackage() {
       throw new Error(`Missing built ${target.name} bundle at ${manifestPath}. Run "npm run build" first.`);
     }
 
+    validateTargetBundle(target);
     const { fileCount, bytes } = createZipArchive(target.dir, target.out);
     const kb = (bytes / 1024).toFixed(1);
     console.log(`Packaged ${target.name}: ${target.out} (${fileCount} files, ${kb} KB)`);

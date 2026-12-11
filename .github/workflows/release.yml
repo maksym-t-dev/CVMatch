@@ -27,7 +27,7 @@ jobs:
       - name: Run typecheck, tests, and build
         run: npm run verify
 
-      - name: Package Chrome and Firefox ZIP bundles
+      - name: Package Edge, Firefox, and Opera ZIP bundles
         run: node scripts/package.mjs
 
       - name: Create GitHub Release
@@ -35,5 +35,6 @@ jobs:
         with:
           generate_release_notes: true
           files: |
-            dist/cvmatch-chrome-*.zip
+            dist/cvmatch-edge-*.zip
             dist/cvmatch-firefox-*.zip
+            dist/cvmatch-opera-*.zip
