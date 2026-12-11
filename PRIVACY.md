@@ -55,5 +55,6 @@ You remain in full control of all stored data:
 
 ## 5. Contact
 
-If you have questions or privacy concerns, please open an issue on GitHub:
-https://github.com/maksym-t-dev/CVMatch/issues
+If you have questions, feedback, or privacy concerns:
+- Email: [tropnikovmaksym08@gmail.com](mailto:tropnikovmaksym08@gmail.com)
+- GitHub Issues: https://github.com/maksym-t-dev/CVMatch/issues

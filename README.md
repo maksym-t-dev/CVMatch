@@ -149,6 +149,14 @@ CVMatch/
 
 ---
 
+## Contact
+
+Have questions, feedback, or bug reports?
+- Email: [tropnikovmaksym08@gmail.com](mailto:tropnikovmaksym08@gmail.com)
+- GitHub Issues: [github.com/maksym-t-dev/CVMatch/issues](https://github.com/maksym-t-dev/CVMatch/issues)
+
+---
+
 ## License
 
 Released under the [MIT License](LICENSE). Production extension builds (`dist/chrome` and `dist/firefox`) automatically bundle `LICENSE` and `THIRD_PARTY_LICENSES.txt` for runtime dependencies.

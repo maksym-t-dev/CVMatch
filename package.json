@@ -2,14 +2,15 @@
   "name": "cvmatch",
   "version": "1.0.0",
   "license": "MIT",
-  "author": "Maksym Tropnikov",
+  "author": "Maksym Tropnikov <tropnikovmaksym08@gmail.com>",
   "homepage": "https://github.com/maksym-t-dev/CVMatch",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/maksym-t-dev/CVMatch.git"
   },
   "bugs": {
-    "url": "https://github.com/maksym-t-dev/CVMatch/issues"
+    "url": "https://github.com/maksym-t-dev/CVMatch/issues",
+    "email": "tropnikovmaksym08@gmail.com"
   },
   "keywords": [
     "chrome-extension",
