@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
 const ROOT = process.cwd();
+const ROOT_PKG = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8'));
 const DIST_CHROME = resolve(ROOT, 'dist/chrome');
 const DIST_FIREFOX = resolve(ROOT, 'dist/firefox');
 
@@ -13,7 +14,9 @@ function createBaseManifest() {
     manifest_version: 3,
     name: 'CVMatch — Job & Resume Skill Gap Analyzer',
     short_name: 'CVMatch',
-    version: '1.0.0',
+    version: ROOT_PKG.version,
+    author: 'Maksym Tropnikov',
+    homepage_url: 'https://github.com/maksym-t-dev/CVMatch',
     description:
       'Compares job postings with your CV right on the page, highlights missing and matched technologies, and offers optional AI gap analysis.',
     icons: {
@@ -36,8 +39,8 @@ function createBaseManifest() {
       open_in_tab: true,
     },
     permissions: ['storage', 'activeTab', 'scripting'],
-    host_permissions: [
-      'https://*.linkedin.com/*',
+    host_permissions: ['https://*.linkedin.com/*'],
+    optional_host_permissions: [
       'https://generativelanguage.googleapis.com/*',
       'https://api.openai.com/*',
     ],
@@ -228,8 +231,11 @@ async function runBuild() {
     },
     browser_specific_settings: {
       gecko: {
-        id: 'cvmatch@extension.local',
+        id: 'cvmatch@maksym-t-dev.github.io',
         strict_min_version: '121.0',
+        data_collection_permissions: {
+          required: ['none'],
+        },
       },
     },
   };

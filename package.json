@@ -3,11 +3,30 @@
   "version": "1.0.0",
   "license": "MIT",
   "author": "Maksym Tropnikov",
+  "homepage": "https://github.com/maksym-t-dev/CVMatch",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/maksym-t-dev/CVMatch.git"
+  },
+  "bugs": {
+    "url": "https://github.com/maksym-t-dev/CVMatch/issues"
+  },
+  "keywords": [
+    "chrome-extension",
+    "firefox-extension",
+    "manifest-v3",
+    "resume",
+    "cv",
+    "job-search",
+    "linkedin",
+    "skill-matching"
+  ],
   "private": true,
   "type": "module",
   "description": "Chrome & Firefox MV3 browser extension for matching job descriptions against your CV and highlighting skill gaps in real time.",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "package": "npm run build && node scripts/package.mjs",
     "build:icons": "node scripts/generate-icons.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

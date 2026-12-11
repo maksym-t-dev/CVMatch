@@ -1,4 +1,5 @@
 import { runAIAnalysis, testAIConnection } from '../services/ai-client';
+import { hasAIHostPermission } from '../shared/permissions';
 import type {
   GetStatePayload,
   RunAIAnalysisPayload,
@@ -296,6 +297,11 @@ async function handleRuntimeMessage(
 
     case 'RUN_AI_ANALYSIS': {
       const [resume, settings] = await Promise.all([loadResume(), loadSettings()]);
+      if (settings.ai.provider !== 'none' && !(await hasAIHostPermission(settings.ai.provider))) {
+        throw new Error(
+          'Host permission for the selected AI provider is not granted. Open the CVMatch Popup or Settings to approve access once.',
+        );
+      }
       const aiAnalysis = await runAIAnalysis(settings.ai, request.job, resume, request.match);
 
       const tabId = await resolveTargetTabId(request.tabId, sender.tab?.id);
