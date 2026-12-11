@@ -176,6 +176,7 @@ function validateTargetBundle(target) {
 function runPackage() {
   const version = PKG.version;
   const targets = [
+    { name: 'chrome', dir: resolve(ROOT, 'dist/chrome'), out: resolve(ROOT, `dist/cvmatch-chrome-v${version}.zip`) },
     { name: 'edge', dir: resolve(ROOT, 'dist/edge'), out: resolve(ROOT, `dist/cvmatch-edge-v${version}.zip`) },
     { name: 'firefox', dir: resolve(ROOT, 'dist/firefox'), out: resolve(ROOT, `dist/cvmatch-firefox-v${version}.zip`) },
     { name: 'opera', dir: resolve(ROOT, 'dist/opera'), out: resolve(ROOT, `dist/cvmatch-opera-v${version}.zip`) },

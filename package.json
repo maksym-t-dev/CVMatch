@@ -1,6 +1,6 @@
 {
   "name": "cvmatch",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "license": "MIT",
   "author": "Maksym Tropnikov <tropnikovmaksym08@gmail.com>",
   "homepage": "https://github.com/maksym-t-dev/CVMatch",
@@ -13,6 +13,7 @@
     "email": "tropnikovmaksym08@gmail.com"
   },
   "keywords": [
+    "chrome-extension",
     "edge-extension",
     "firefox-extension",
     "opera-extension",
@@ -25,7 +26,7 @@
   ],
   "private": true,
   "type": "module",
-  "description": "Free open-source MV3 browser extension for Microsoft Edge, Firefox, and Opera that matches job descriptions against your CV and highlights skill gaps in real time.",
+  "description": "Free open-source MV3 browser extension for Chrome, Microsoft Edge, Firefox, and Opera that matches job descriptions against your CV and highlights skill gaps in real time.",
   "scripts": {
     "build": "node scripts/build.mjs",
     "package": "npm run build && node scripts/package.mjs",

@@ -25,5 +25,5 @@ jobs:
       - name: Run typecheck, tests, and build
         run: npm run verify
 
-      - name: Package Edge, Firefox, and Opera ZIP bundles
+      - name: Package Chrome, Edge, Firefox, and Opera ZIP bundles
         run: node scripts/package.mjs
