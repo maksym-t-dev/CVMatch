@@ -833,9 +833,20 @@ export default function App() {
   };
 
   const handleSelectActiveAgent = async (agentId: string | null) => {
+    const selected = agentId
+      ? settings.aiAgents.find((item) => item.id === agentId) ?? null
+      : null;
     setSwitchingAgentId(agentId ?? '__off__');
     setAgentFormError(null);
     try {
+      if (selected) {
+        const hasPermission = await ensureAIHostPermission(selected.provider);
+        if (!hasPermission) {
+          throw new Error(
+            'Permission to connect to the AI provider was denied. Allow host access when prompted.',
+          );
+        }
+      }
       const payload = await sendRuntimeMessage<SelectAIAgentPayload>({
         type: 'SELECT_AI_AGENT',
         agentId,
@@ -845,9 +856,6 @@ export default function App() {
         activeAgentId: payload.activeAgentId,
         ai: payload.ai,
       }));
-      const selected = agentId
-        ? settings.aiAgents.find((item) => item.id === agentId)
-        : null;
       showSavedToast(selected ? `Switched to "${selected.name}"` : 'Switched to Local Only (AI Off)');
     } catch (err) {
       setAgentFormError(err instanceof Error ? err.message : 'Failed to switch active agent.');

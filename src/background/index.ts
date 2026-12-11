@@ -328,6 +328,14 @@ async function handleRuntimeMessage(
     }
 
     case 'TEST_AI_CONNECTION': {
+      if (
+        request.settings.provider !== 'none' &&
+        !(await hasAIHostPermission(request.settings.provider))
+      ) {
+        throw new Error(
+          'Host permission for the selected AI provider is not granted. Open the CVMatch Popup or Settings to approve access once.',
+        );
+      }
       return testAIConnection(request.settings);
     }
 
