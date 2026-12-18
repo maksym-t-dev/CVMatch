@@ -1,5 +1,9 @@
 import { analyzeJobMatch } from '../core/matcher';
-import type { RuntimeResponse, RunAIAnalysisPayload } from '../shared/messages';
+import type {
+  RuntimeResponse,
+  RunAIAnalysisPayload,
+  ScanFailureReason,
+} from '../shared/messages';
 import {
   DEFAULT_RESUME,
   DEFAULT_SETTINGS,
@@ -24,6 +28,7 @@ import {
   extractGenericJobFallback,
   extractLinkedInJob,
   isLinkedInJobPage,
+  validateDetectedJobMatch,
   type ExtractedJobResult,
 } from './linkedin-adapter';
 import {
@@ -280,7 +285,12 @@ async function handleOpenSettings(): Promise<void> {
   syncOverlay(true);
 }
 
-function resetActiveJob(): void {
+interface AnalyzePageResult {
+  found: boolean;
+  reason?: ScanFailureReason;
+}
+
+function resetActiveJob(): Promise<RuntimeResponse | null> {
   analysisSeq += 1;
   state.job = null;
   state.match = null;
@@ -297,7 +307,7 @@ function resetActiveJob(): void {
     hideOverlay();
   });
 
-  void sendRuntimeMessage({ type: 'JOB_CLEARED' });
+  return sendRuntimeMessage({ type: 'JOB_CLEARED' });
 }
 
 async function analyzeCurrentPage(
@@ -305,7 +315,7 @@ async function analyzeCurrentPage(
     force?: boolean;
     forceRecompute?: boolean;
   } = {},
-): Promise<boolean> {
+): Promise<AnalyzePageResult> {
   const { force = false, forceRecompute = false } = options;
   const seq = ++analysisSeq;
 
@@ -316,7 +326,7 @@ async function analyzeCurrentPage(
   ]);
 
   if (seq !== analysisSeq) {
-    return false;
+    return { found: false };
   }
 
   state.resume = resume;
@@ -325,15 +335,12 @@ async function analyzeCurrentPage(
   state.settings = settings;
 
   const onLinkedInJobs = isLinkedInJobPage();
-  if (force) {
-    state.manualScanActive = true;
-  }
 
   if (!onLinkedInJobs && !force && !state.manualScanActive) {
     if (state.job) {
-      resetActiveJob();
+      await resetActiveJob();
     }
-    return false;
+    return { found: false, reason: 'no-content' };
   }
 
   if (onLinkedInJobs && !force && !state.manualScanActive && !settings.highlight.autoAnalyzeLinkedIn) {
@@ -341,7 +348,7 @@ async function analyzeCurrentPage(
       clearHighlights();
       hideOverlay();
     });
-    return false;
+    return { found: false };
   }
 
   const extracted: ExtractedJobResult | null = onLinkedInJobs
@@ -349,7 +356,10 @@ async function analyzeCurrentPage(
     : extractGenericJobFallback();
 
   if (!extracted) {
-    return false;
+    if (force) {
+      await resetActiveJob();
+    }
+    return { found: false, reason: 'no-content' };
   }
 
   const nextSignature = buildJobSignature(extracted.job);
@@ -357,6 +367,16 @@ async function analyzeCurrentPage(
 
   // Avoid redundant recomputation unless job, resume, or settings changed
   if (!jobChanged && !forceRecompute && state.match) {
+    const cachedValidation = validateDetectedJobMatch(extracted.job.source, state.match);
+    if (!cachedValidation.valid) {
+      await resetActiveJob();
+      return { found: false, reason: cachedValidation.reason };
+    }
+
+    if (force) {
+      state.manualScanActive = true;
+    }
+
     state.container = extracted.container;
 
     const hasResume = getAllResumeSkills(state.resume).length > 0;
@@ -373,7 +393,7 @@ async function analyzeCurrentPage(
     }
 
     syncOverlay(force);
-    return true;
+    return { found: true };
   }
 
   if (jobChanged) {
@@ -384,6 +404,15 @@ async function analyzeCurrentPage(
   }
 
   const match = analyzeJobMatch(extracted.job.description, state.resume);
+  const validation = validateDetectedJobMatch(extracted.job.source, match);
+  if (!validation.valid) {
+    await resetActiveJob();
+    return { found: false, reason: validation.reason };
+  }
+
+  if (force) {
+    state.manualScanActive = true;
+  }
 
   state.job = extracted.job;
   state.match = match;
@@ -400,7 +429,7 @@ async function analyzeCurrentPage(
   });
 
   if (seq !== analysisSeq) {
-    return true;
+    return { found: true };
   }
 
   if (response && response.ok && response.data) {
@@ -411,7 +440,7 @@ async function analyzeCurrentPage(
     }
   }
 
-  return true;
+  return { found: true };
 }
 
 function scheduleAnalysis(delayMs = DEBOUNCE_MS): void {
@@ -507,10 +536,15 @@ function setupMessageListeners(): void {
       switch (message.type) {
         case 'SCAN_NOW': {
           void analyzeCurrentPage({ force: true, forceRecompute: true })
-            .then((found) => {
+            .then((result) => {
               sendResponse({
                 ok: true,
-                data: { found, job: state.job, match: state.match },
+                data: {
+                  found: result.found,
+                  ...(result.reason ? { reason: result.reason } : {}),
+                  job: state.job,
+                  match: state.match,
+                },
               });
             })
             .catch((error: unknown) => {

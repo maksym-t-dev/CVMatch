@@ -5,6 +5,7 @@ import type {
   RunAIAnalysisPayload,
   RuntimeRequest,
   RuntimeResponse,
+  ScanFailureReason,
   ScanPagePayload,
   SelectAIAgentPayload,
   SelectResumePayload,
@@ -86,9 +87,15 @@ function isLinkedInJobsUrl(url?: string): boolean {
 
 async function sendScanNow(tabId: number): Promise<ScanPagePayload> {
   const response = (await chrome.tabs.sendMessage(tabId, { type: 'SCAN_NOW' })) as
-    | RuntimeResponse<{ found?: boolean }>
+    | RuntimeResponse<{ found?: boolean; reason?: ScanFailureReason }>
     | undefined;
-  return { found: Boolean(response && response.ok && response.data?.found) };
+  if (response && response.ok) {
+    return {
+      found: Boolean(response.data?.found),
+      ...(response.data?.reason ? { reason: response.data.reason } : {}),
+    };
+  }
+  return { found: false };
 }
 
 async function handleRuntimeMessage(
