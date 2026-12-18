@@ -229,7 +229,9 @@ export default function App() {
       await fetchState();
       if (!scanResult?.found) {
         setScanNotice(
-          'No job description detected on this page. Open a job posting and try again.',
+          scanResult?.reason === 'no-skills'
+            ? 'No technical job skills detected on this page. Open a job posting with technical requirements and try again.'
+            : 'No job description detected on this page. Open a job posting and try again.',
         );
       }
     } catch (err) {

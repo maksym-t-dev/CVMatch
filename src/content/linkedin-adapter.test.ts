@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { analyzeJobMatch } from '../core/matcher';
+import { DEFAULT_RESUME } from '../shared/storage';
 import {
   extractGenericJobFallback,
   extractLinkedInJob,
   isLinkedInJobPage,
+  validateDetectedJobMatch,
 } from './linkedin-adapter';
 
 describe('linkedin-adapter', () => {
@@ -73,5 +76,46 @@ describe('linkedin-adapter', () => {
     expect(result?.job.description).not.toContain('Site Navigation');
     expect(result?.job.description).not.toContain('CVMatch HUD');
     expect(result?.job.description).toContain('Nice to have:\nDocker');
+  });
+
+  it('rejects generic non-job pages when no technical job skills are detected', () => {
+    window.history.replaceState({}, '', '/watch?v=abc123&list=LM');
+    document.body.innerHTML = `
+      <main>
+        <h1>Liked Music</h1>
+        <ul>
+          <li>Track One - Artist A</li>
+          <li>Track Two - Artist B</li>
+        </ul>
+      </main>
+    `;
+
+    const extracted = extractGenericJobFallback();
+    expect(extracted).not.toBeNull();
+    const match = analyzeJobMatch(extracted!.job.description, DEFAULT_RESUME);
+    expect(match.totalJobSkills).toBe(0);
+    expect(validateDetectedJobMatch(extracted!.job.source, match)).toEqual({
+      valid: false,
+      reason: 'no-skills',
+    });
+  });
+
+  it('accepts generic job postings with detected skills even without a saved CV, and allows LinkedIn jobs with 0 taxonomy skills', () => {
+    window.history.replaceState({}, '', '/careers/fullstack');
+    document.body.innerHTML = `
+      <main>
+        <h1>Fullstack Engineer</h1>
+        <p>We use React, TypeScript, and Docker in production.</p>
+      </main>
+    `;
+
+    const extracted = extractGenericJobFallback();
+    expect(extracted).not.toBeNull();
+    const match = analyzeJobMatch(extracted!.job.description, DEFAULT_RESUME);
+    expect(match.totalJobSkills).toBeGreaterThan(0);
+    expect(validateDetectedJobMatch(extracted!.job.source, match)).toEqual({ valid: true });
+
+    // Dedicated LinkedIn job postings stay enabled even if 0 taxonomy skills match (e.g. non-tech role for AI Deep Check)
+    expect(validateDetectedJobMatch('linkedin', { totalJobSkills: 0 })).toEqual({ valid: true });
   });
 });

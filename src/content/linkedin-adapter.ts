@@ -1,4 +1,27 @@
-import type { JobContext } from '../shared/types';
+import type { JobContext, MatchAnalysisResult } from '../shared/types';
+
+export const MIN_GENERIC_JOB_SKILLS = 1;
+
+export type JobDetectionValidationResult =
+  | { valid: true }
+  | { valid: false; reason: 'no-skills' };
+
+/**
+ * Validates whether an extracted page should be treated as a job posting.
+ * Dedicated LinkedIn job views are always accepted (including non-technical roles),
+ * while generic non-LinkedIn pages must contain at least MIN_GENERIC_JOB_SKILLS
+ * recognized skills so non-job websites (e.g. YouTube Music, news, social feeds)
+ * do not open an empty 0% overlay.
+ */
+export function validateDetectedJobMatch(
+  source: JobContext['source'],
+  match: Pick<MatchAnalysisResult, 'totalJobSkills'>,
+): JobDetectionValidationResult {
+  if (source === 'generic' && match.totalJobSkills < MIN_GENERIC_JOB_SKILLS) {
+    return { valid: false, reason: 'no-skills' };
+  }
+  return { valid: true };
+}
 
 export interface ExtractedJobResult {
   job: JobContext;

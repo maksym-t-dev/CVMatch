@@ -47,9 +47,12 @@ export interface RunAIAnalysisPayload {
   aiAnalysis: AIAnalysisResult;
 }
 
+export type ScanFailureReason = 'no-content' | 'no-skills';
+
 export interface ScanPagePayload {
   found: boolean;
   injected?: boolean;
+  reason?: ScanFailureReason;
 }
 
 export interface TestAIConnectionPayload {
