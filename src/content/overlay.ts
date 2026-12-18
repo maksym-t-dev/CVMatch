@@ -30,6 +30,7 @@ export interface OverlayCallbacks {
   onToggleHighlights: (enabled: boolean) => void;
   onRunAIAnalysis: () => void;
   onOpenSettings: () => void;
+  onClose?: () => void;
   onCycleTheme?: () => void;
   onSelectAgent?: (agentId: string) => void;
   onSelectResume?: (resumeId: string) => void;
@@ -211,14 +212,19 @@ const OVERLAY_STYLES = `
   color: #f8fafc;
   width: 26px;
   height: 26px;
+  padding: 0;
   border-radius: 8px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  font-size: 13px;
   line-height: 1;
   transition: background-color 140ms ease, transform 120ms ease;
+}
+
+.cvm-icon-svg {
+  display: block;
+  flex-shrink: 0;
 }
 
 .cvm-icon-btn:hover {
@@ -631,8 +637,8 @@ const OVERLAY_STYLES = `
 .cvm-pill-collapsed {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  padding: 9px 14px;
+  gap: 8px;
+  padding: 7px 7px 7px 13px;
   background: var(--cvm-collapsed-bg);
   color: var(--cvm-collapsed-text);
   border: var(--cvm-collapsed-border);
@@ -642,6 +648,7 @@ const OVERLAY_STYLES = `
   user-select: none;
   font-weight: 700;
   font-size: 12.5px;
+  line-height: 1;
 }
 
 .cvm-pill-collapsed:active {
@@ -655,7 +662,14 @@ const OVERLAY_STYLES = `
   flex-shrink: 0;
 }
 
-.cvm-pill-expand {
+.cvm-pill-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cvm-pill-expand,
+.cvm-pill-close {
   appearance: none;
   border: none;
   background: rgba(255, 255, 255, 0.14);
@@ -667,11 +681,13 @@ const OVERLAY_STYLES = `
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  font-size: 11px;
+  line-height: 1;
   padding: 0;
+  transition: background-color 140ms ease;
 }
 
-.cvm-pill-expand:hover {
+.cvm-pill-expand:hover,
+.cvm-pill-close:hover {
   background: rgba(255, 255, 255, 0.26);
 }
 `;
@@ -925,6 +941,13 @@ function ensureOverlayState(): OverlayInternalState {
 
   const container = document.createElement('div');
   container.className = 'cvm-root';
+  container.addEventListener('keydown', (e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.tagName === 'SELECT') return;
+    e.stopPropagation();
+    closeOverlay(internalState?.callbacks ?? null);
+  });
   shadow.appendChild(style);
   shadow.appendChild(container);
 
@@ -963,9 +986,72 @@ function ensureOverlayState(): OverlayInternalState {
   return internalState;
 }
 
+type IconKind = 'sun' | 'moon' | 'minus' | 'close' | 'chevron-up';
+
+function createControlIconSvg(kind: IconKind, size = 14): SVGSVGElement {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('class', 'cvm-icon-svg');
+  svg.setAttribute('width', String(size));
+  svg.setAttribute('height', String(size));
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', size <= 12 ? '2.4' : '2.1');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+
+  if (kind === 'sun') {
+    const core = document.createElementNS(ns, 'circle');
+    core.setAttribute('cx', '12');
+    core.setAttribute('cy', '12');
+    core.setAttribute('r', '4');
+    svg.appendChild(core);
+    for (const d of [
+      'M12 2v2',
+      'M12 20v2',
+      'm4.93 4.93 1.41 1.41',
+      'm17.66 17.66 1.41 1.41',
+      'M2 12h2',
+      'M20 12h2',
+      'm6.34 17.66-1.41 1.41',
+      'm19.07 4.93-1.41 1.41',
+    ]) {
+      const path = document.createElementNS(ns, 'path');
+      path.setAttribute('d', d);
+      svg.appendChild(path);
+    }
+    return svg;
+  }
+
+  const paths: Record<Exclude<IconKind, 'sun'>, string[]> = {
+    moon: ['M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z'],
+    minus: ['M5 12h14'],
+    close: ['M18 6 6 18', 'm6 6 12 12'],
+    'chevron-up': ['m18 15-6-6-6 6'],
+  };
+
+  for (const d of paths[kind]) {
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', d);
+    svg.appendChild(path);
+  }
+  return svg;
+}
+
+function closeOverlay(callbacks: OverlayCallbacks | null): void {
+  if (callbacks?.onClose) {
+    callbacks.onClose();
+    return;
+  }
+  hideOverlay();
+}
+
 function renderCollapsedPill(
   state: OverlayInternalState,
-  renderState: OverlayRenderState
+  renderState: OverlayRenderState,
+  callbacks: OverlayCallbacks
 ): HTMLElement {
   const hasResume = getAllResumeSkills(renderState.resume).length > 0;
   const pill = el('div', 'cvm-pill-collapsed');
@@ -982,19 +1068,34 @@ function renderCollapsedPill(
     dot.style.backgroundColor = '#f97316';
   }
 
-  const expandBtn = el('button', 'cvm-pill-expand', '▲');
+  const expandBtn = el('button', 'cvm-pill-expand');
   expandBtn.type = 'button';
   expandBtn.title = 'Expand CVMatch panel';
   expandBtn.setAttribute('aria-label', 'Expand CVMatch panel');
+  expandBtn.appendChild(createControlIconSvg('chevron-up', 12));
   expandBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     state.isCollapsed = false;
     rerenderCurrent();
   });
 
+  const closeBtn = el('button', 'cvm-pill-close');
+  closeBtn.type = 'button';
+  closeBtn.title = 'Close CVMatch';
+  closeBtn.setAttribute('aria-label', 'Close CVMatch');
+  closeBtn.appendChild(createControlIconSvg('close', 12));
+  closeBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    closeOverlay(callbacks);
+  });
+
+  const pillActions = el('div', 'cvm-pill-actions');
+  pillActions.appendChild(expandBtn);
+  pillActions.appendChild(closeBtn);
+
   pill.appendChild(dot);
   pill.appendChild(el('span', undefined, labelText));
-  pill.appendChild(expandBtn);
+  pill.appendChild(pillActions);
 
   attachDragBehavior(pill, state, () => {
     state.isCollapsed = false;
@@ -1163,10 +1264,11 @@ function renderExpandedCard(
   const headerActions = el('div', 'cvm-header-actions');
 
   if (callbacks.onCycleTheme) {
-    const themeBtn = el('button', 'cvm-icon-btn', resolvedTheme === 'dark' ? '☀' : '☾');
+    const themeBtn = el('button', 'cvm-icon-btn');
     themeBtn.type = 'button';
     themeBtn.title = 'Switch color theme';
     themeBtn.setAttribute('aria-label', 'Switch color theme');
+    themeBtn.appendChild(createControlIconSvg(resolvedTheme === 'dark' ? 'sun' : 'moon', 14));
     themeBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       callbacks.onCycleTheme?.();
@@ -1174,15 +1276,28 @@ function renderExpandedCard(
     headerActions.appendChild(themeBtn);
   }
 
-  const collapseBtn = el('button', 'cvm-icon-btn', '—');
+  const collapseBtn = el('button', 'cvm-icon-btn');
   collapseBtn.type = 'button';
   collapseBtn.title = 'Minimize CVMatch';
   collapseBtn.setAttribute('aria-label', 'Minimize CVMatch');
-  collapseBtn.addEventListener('click', () => {
+  collapseBtn.appendChild(createControlIconSvg('minus', 14));
+  collapseBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
     state.isCollapsed = true;
     rerenderCurrent();
   });
   headerActions.appendChild(collapseBtn);
+
+  const closeBtn = el('button', 'cvm-icon-btn');
+  closeBtn.type = 'button';
+  closeBtn.title = 'Close CVMatch';
+  closeBtn.setAttribute('aria-label', 'Close CVMatch');
+  closeBtn.appendChild(createControlIconSvg('close', 14));
+  closeBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    closeOverlay(callbacks);
+  });
+  headerActions.appendChild(closeBtn);
   header.appendChild(headerActions);
 
   attachDragBehavior(header, state);
@@ -1385,7 +1500,7 @@ export function renderOverlay(
   applyHostPosition(state);
   state.container.replaceChildren(
     state.isCollapsed
-      ? renderCollapsedPill(state, renderState)
+      ? renderCollapsedPill(state, renderState, callbacks)
       : renderExpandedCard(state, renderState, callbacks, resolvedTheme)
   );
 
