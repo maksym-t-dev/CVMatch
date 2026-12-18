@@ -53,6 +53,7 @@ interface ContentState {
   lastUrl: string;
   isMutatingDom: boolean;
   manualScanActive: boolean;
+  dismissedJobKey: string | null;
 }
 
 const DEBOUNCE_MS = 350;
@@ -80,6 +81,7 @@ const state: ContentState = {
   lastUrl: window.location.href,
   isMutatingDom: false,
   manualScanActive: false,
+  dismissedJobKey: null,
 };
 
 let debounceTimer: number | null = null;
@@ -88,6 +90,10 @@ let analysisSeq = 0;
 
 function buildJobSignature(job: JobContext): string {
   return `${job.url}|${job.title}|${job.company}|${job.description.length}|${job.description.slice(0, 160)}`;
+}
+
+function getJobDismissKey(job: JobContext): string {
+  return `${job.url}|${job.title}`;
 }
 
 async function sendRuntimeMessage<T = unknown>(
@@ -132,6 +138,9 @@ function getOverlayCallbacks(): OverlayCallbacks {
     },
     onOpenSettings: () => {
       void handleOpenSettings();
+    },
+    onClose: () => {
+      handleCloseOverlay();
     },
     onCycleTheme: () => {
       void handleCycleTheme();
@@ -183,9 +192,21 @@ async function handleCycleTheme(): Promise<void> {
   await sendRuntimeMessage({ type: 'SAVE_THEME', theme: nextTheme });
 }
 
+function handleCloseOverlay(): void {
+  state.dismissedJobKey = state.job ? getJobDismissKey(state.job) : null;
+  state.manualScanActive = false;
+  withDomMutationGuard(() => {
+    hideOverlay();
+  });
+}
+
 function syncOverlay(forceShow = false): void {
+  const isDismissed = Boolean(
+    state.job && state.dismissedJobKey === getJobDismissKey(state.job),
+  );
   const shouldShow =
-    forceShow || state.manualScanActive || state.settings.highlight.showFloatingWidget;
+    !isDismissed &&
+    (forceShow || state.manualScanActive || state.settings.highlight.showFloatingWidget);
 
   withDomMutationGuard(() => {
     if (!shouldShow || !state.job || !state.match) {
@@ -291,6 +312,7 @@ function resetActiveJob(): void {
   state.notice = null;
   state.lastJobSignature = '';
   state.manualScanActive = false;
+  state.dismissedJobKey = null;
 
   withDomMutationGuard(() => {
     clearHighlights();
@@ -327,6 +349,7 @@ async function analyzeCurrentPage(
   const onLinkedInJobs = isLinkedInJobPage();
   if (force) {
     state.manualScanActive = true;
+    state.dismissedJobKey = null;
   }
 
   if (!onLinkedInJobs && !force && !state.manualScanActive) {
@@ -350,6 +373,11 @@ async function analyzeCurrentPage(
 
   if (!extracted) {
     return false;
+  }
+
+  const nextDismissKey = getJobDismissKey(extracted.job);
+  if (state.dismissedJobKey && state.dismissedJobKey !== nextDismissKey) {
+    state.dismissedJobKey = null;
   }
 
   const nextSignature = buildJobSignature(extracted.job);
