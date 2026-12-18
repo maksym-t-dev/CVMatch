@@ -303,4 +303,83 @@ describe('Shadow DOM overlay', () => {
     }
     expect(onSelectResume).toHaveBeenCalledWith('cv-2');
   });
+
+  it('closes from expanded card, collapsed pill, and Escape key', () => {
+    const onClose = vi.fn();
+    const baseState = {
+      job: {
+        url: 'https://www.linkedin.com/jobs/view/5',
+        title: 'Frontend Engineer',
+        company: 'Acme',
+        description: 'React, TypeScript',
+        source: 'linkedin' as const,
+        extractedAt: 1000,
+      },
+      match: {
+        score: 80,
+        matchedSkills: [],
+        missingSkills: [],
+        totalJobSkills: 2,
+        spans: [],
+        analyzedAt: 1000,
+      },
+      resume: {
+        rawText: 'React',
+        skills: ['React'],
+        customSkills: [],
+        updatedAt: 1000,
+      },
+      settings: DEFAULT_SETTINGS,
+      highlightsActive: true,
+    };
+
+    renderOverlay(baseState, {
+      onToggleHighlights: vi.fn(),
+      onRunAIAnalysis: vi.fn(),
+      onOpenSettings: vi.fn(),
+      onClose,
+    });
+
+    const shadow = document.getElementById(OVERLAY_HOST_ID)?.shadowRoot;
+    const closeBtn = shadow?.querySelector('button[aria-label="Close CVMatch"]') as
+      | HTMLButtonElement
+      | null;
+    expect(closeBtn).not.toBeNull();
+    expect(closeBtn?.querySelector('svg.cvm-icon-svg')).not.toBeNull();
+    closeBtn?.click();
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    // Pressing Escape inside the overlay also closes it
+    const root = shadow?.querySelector('.cvm-root') as HTMLElement | null;
+    root?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(onClose).toHaveBeenCalledTimes(2);
+
+    // Minimizing shows collapsed pill with its own Close button
+    const minimizeBtn = shadow?.querySelector('button[aria-label="Minimize CVMatch"]') as
+      | HTMLButtonElement
+      | null;
+    expect(minimizeBtn?.querySelector('svg.cvm-icon-svg')).not.toBeNull();
+    minimizeBtn?.click();
+    const pill = shadow?.querySelector('.cvm-pill-collapsed');
+    expect(pill).not.toBeNull();
+    const pillCloseBtn = pill?.querySelector('button[aria-label="Close CVMatch"]') as
+      | HTMLButtonElement
+      | null;
+    expect(pillCloseBtn).not.toBeNull();
+    expect(pillCloseBtn?.querySelector('svg.cvm-icon-svg')).not.toBeNull();
+    pillCloseBtn?.click();
+    expect(onClose).toHaveBeenCalledTimes(3);
+
+    // Fallback without onClose removes host directly from DOM
+    renderOverlay(baseState, {
+      onToggleHighlights: vi.fn(),
+      onRunAIAnalysis: vi.fn(),
+      onOpenSettings: vi.fn(),
+    });
+    const fallbackClose = document
+      .getElementById(OVERLAY_HOST_ID)
+      ?.shadowRoot?.querySelector('button[aria-label="Close CVMatch"]') as HTMLButtonElement | null;
+    fallbackClose?.click();
+    expect(document.getElementById(OVERLAY_HOST_ID)).toBeNull();
+  });
 });
