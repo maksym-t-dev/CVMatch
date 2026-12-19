@@ -405,7 +405,7 @@ export default function App() {
         {error && (
           <div className="flex items-start gap-2 rounded-xl bg-rose-500/10 p-3 text-xs text-rose-700 dark:text-rose-200">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-500 dark:text-rose-400" />
-            <div className="flex-1">
+            <div className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
               <p>{error}</p>
             </div>
           </div>
@@ -792,7 +792,7 @@ export default function App() {
                   </button>
 
                   {aiError && (
-                    <div className="rounded-xl bg-rose-500/10 p-2.5 text-[11px] text-rose-700 dark:text-rose-200">
+                    <div className="break-words rounded-xl bg-rose-500/10 p-2.5 text-[11px] leading-relaxed text-rose-700 [overflow-wrap:anywhere] dark:text-rose-200">
                       {aiError}
                     </div>
                   )}

@@ -41,12 +41,14 @@ interface OverlayInternalState {
   shadow: ShadowRoot;
   container: HTMLElement;
   isCollapsed: boolean;
+  openDropdownId: 'resume' | 'agent' | null;
   showAllMatched: boolean;
   showAllMissing: boolean;
   position: { left: number; top: number } | null;
   lastRenderState: OverlayRenderState | null;
   callbacks: OverlayCallbacks | null;
   cleanupActiveDrag: (() => void) | null;
+  cleanupDropdownListeners: (() => void) | null;
   onWindowResize: () => void;
   unsubscribeSystemTheme: () => void;
 }
@@ -111,6 +113,13 @@ const OVERLAY_STYLES = `
   --cvm-notice-text: #cbd5e1;
   --cvm-scroll-thumb: rgba(148, 163, 184, 0.35);
   --cvm-scroll-track: transparent;
+  --cvm-dropdown-hover: rgba(255, 255, 255, 0.06);
+  --cvm-dropdown-menu-bg: #162033;
+  --cvm-dropdown-menu-border: #334155;
+  --cvm-dropdown-menu-shadow: 0 14px 32px rgba(2, 6, 23, 0.62);
+  --cvm-dropdown-opt-hover: rgba(255, 255, 255, 0.08);
+  --cvm-dropdown-opt-active-bg: rgba(249, 115, 22, 0.16);
+  --cvm-dropdown-opt-active-text: #fed7aa;
   --cvm-collapsed-bg: #0f172a;
   --cvm-collapsed-text: #f8fafc;
   --cvm-collapsed-border: none;
@@ -149,6 +158,13 @@ const OVERLAY_STYLES = `
   --cvm-notice-text: #334155;
   --cvm-scroll-thumb: rgba(100, 116, 139, 0.35);
   --cvm-scroll-track: transparent;
+  --cvm-dropdown-hover: rgba(15, 23, 42, 0.05);
+  --cvm-dropdown-menu-bg: #ffffff;
+  --cvm-dropdown-menu-border: #e2e8f0;
+  --cvm-dropdown-menu-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
+  --cvm-dropdown-opt-hover: #f1f5f9;
+  --cvm-dropdown-opt-active-bg: #fff7ed;
+  --cvm-dropdown-opt-active-text: #c2410c;
   --cvm-collapsed-bg: #0f172a;
   --cvm-collapsed-text: #f8fafc;
   --cvm-collapsed-border: none;
@@ -333,35 +349,153 @@ const OVERLAY_STYLES = `
   font-size: 12px;
   font-weight: 600;
   color: var(--cvm-text-secondary);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .cvm-agent-row {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 7px 10px;
+  gap: 10px;
+  padding: 5px 6px 5px 10px;
   background: var(--cvm-surface);
   border: none;
   border-radius: 10px;
 }
 
-.cvm-agent-select {
+.cvm-agent-row.cvm-dropdown-open {
+  z-index: 30;
+}
+
+.cvm-dropdown-trigger {
+  appearance: none;
   flex: 1;
   min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: none;
   background: transparent;
   color: var(--cvm-text);
-  border: none;
   font-family: inherit;
   font-size: 12px;
   font-weight: 600;
+  line-height: 1.3;
   outline: none;
   cursor: pointer;
+  text-align: right;
+  transition: background-color 140ms ease;
 }
 
-.cvm-agent-select option {
-  background: var(--cvm-card-bg);
+.cvm-dropdown-trigger:hover,
+.cvm-dropdown-trigger[aria-expanded="true"],
+.cvm-dropdown-trigger:focus-visible {
+  background: var(--cvm-dropdown-hover);
+}
+
+.cvm-dropdown-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cvm-dropdown-chevron {
+  display: block;
+  flex-shrink: 0;
+  color: var(--cvm-text-muted);
+  transition: transform 150ms ease, color 150ms ease;
+}
+
+.cvm-dropdown-trigger[aria-expanded="true"] .cvm-dropdown-chevron {
+  transform: rotate(180deg);
+  color: var(--cvm-accent);
+}
+
+.cvm-dropdown-menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 40;
+  background: var(--cvm-dropdown-menu-bg);
+  border: 1px solid var(--cvm-dropdown-menu-border);
+  border-radius: 12px;
+  box-shadow: var(--cvm-dropdown-menu-shadow);
+  padding: 5px;
+  max-height: 196px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--cvm-scroll-thumb) var(--cvm-scroll-track);
+}
+
+.cvm-dropdown-menu.cvm-dropdown-menu-up {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+.cvm-dropdown-menu::-webkit-scrollbar {
+  width: 5px;
+}
+
+.cvm-dropdown-menu::-webkit-scrollbar-thumb {
+  background: var(--cvm-scroll-thumb);
+  border-radius: 999px;
+}
+
+.cvm-dropdown-option {
+  appearance: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--cvm-text-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.cvm-dropdown-option:hover,
+.cvm-dropdown-option:focus-visible {
+  background: var(--cvm-dropdown-opt-hover);
   color: var(--cvm-text);
+  outline: none;
+}
+
+.cvm-dropdown-option[aria-selected="true"] {
+  background: var(--cvm-dropdown-opt-active-bg);
+  color: var(--cvm-dropdown-opt-active-text);
+  font-weight: 600;
+}
+
+.cvm-dropdown-opt-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cvm-dropdown-check {
+  display: block;
+  flex-shrink: 0;
+  color: var(--cvm-accent);
 }
 
 .cvm-switch {
@@ -549,6 +683,10 @@ const OVERLAY_STYLES = `
   border-radius: 8px;
   padding: 8px 10px;
   font-size: 12px;
+  line-height: 1.45;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .cvm-notice-box {
@@ -558,6 +696,10 @@ const OVERLAY_STYLES = `
   border-radius: 8px;
   padding: 7px 10px;
   font-size: 11.5px;
+  line-height: 1.45;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .cvm-setup-box {
@@ -943,8 +1085,18 @@ function ensureOverlayState(): OverlayInternalState {
   container.className = 'cvm-root';
   container.addEventListener('keydown', (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || e.defaultPrevented) return;
-    const target = e.target as HTMLElement | null;
-    if (target?.tagName === 'SELECT') return;
+    if (internalState?.openDropdownId) {
+      const closedId = internalState.openDropdownId;
+      e.stopPropagation();
+      internalState.openDropdownId = null;
+      rerenderCurrent();
+      internalState.container
+        .querySelector<HTMLButtonElement>(
+          `button.cvm-dropdown-trigger[data-dropdown-id="${closedId}"]`,
+        )
+        ?.focus();
+      return;
+    }
     e.stopPropagation();
     closeOverlay(internalState?.callbacks ?? null);
   });
@@ -973,12 +1125,14 @@ function ensureOverlayState(): OverlayInternalState {
     shadow,
     container,
     isCollapsed: false,
+    openDropdownId: null,
     showAllMatched: false,
     showAllMissing: false,
     position: null,
     lastRenderState: null,
     callbacks: null,
     cleanupActiveDrag: null,
+    cleanupDropdownListeners: null,
     onWindowResize,
     unsubscribeSystemTheme,
   };
@@ -986,7 +1140,7 @@ function ensureOverlayState(): OverlayInternalState {
   return internalState;
 }
 
-type IconKind = 'sun' | 'moon' | 'minus' | 'close' | 'chevron-up';
+type IconKind = 'sun' | 'moon' | 'minus' | 'close' | 'chevron-up' | 'chevron-down' | 'check';
 
 function createControlIconSvg(kind: IconKind, size = 14): SVGSVGElement {
   const ns = 'http://www.w3.org/2000/svg';
@@ -1030,6 +1184,8 @@ function createControlIconSvg(kind: IconKind, size = 14): SVGSVGElement {
     minus: ['M5 12h14'],
     close: ['M18 6 6 18', 'm6 6 12 12'],
     'chevron-up': ['m18 15-6-6-6 6'],
+    'chevron-down': ['m6 9 6 6 6-6'],
+    check: ['M20 6 9 17l-5-5'],
   };
 
   for (const d of paths[kind]) {
@@ -1046,6 +1202,144 @@ function closeOverlay(callbacks: OverlayCallbacks | null): void {
     return;
   }
   hideOverlay();
+}
+
+interface CustomDropdownOption {
+  value: string;
+  label: string;
+}
+
+interface CustomDropdownConfig {
+  id: 'resume' | 'agent';
+  label: string;
+  ariaLabel: string;
+  placement: 'down' | 'up';
+  options: CustomDropdownOption[];
+  selectedValue: string;
+  onSelect: (value: string) => void;
+}
+
+function createCustomDropdown(
+  state: OverlayInternalState,
+  config: CustomDropdownConfig
+): HTMLElement {
+  const isOpen = state.openDropdownId === config.id;
+  const row = el('div', isOpen ? 'cvm-agent-row cvm-dropdown-open' : 'cvm-agent-row');
+  row.appendChild(el('span', 'cvm-toggle-label', config.label));
+
+  const selectedOption =
+    config.options.find((opt) => opt.value === config.selectedValue) ?? config.options[0];
+
+  const trigger = el('button', 'cvm-dropdown-trigger');
+  trigger.type = 'button';
+  trigger.dataset.dropdownId = config.id;
+  trigger.setAttribute('aria-label', config.ariaLabel);
+  trigger.setAttribute('aria-haspopup', 'listbox');
+  trigger.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+  trigger.title = selectedOption?.label ?? '';
+
+  const valueSpan = el('span', 'cvm-dropdown-value', selectedOption?.label ?? '');
+  const chevron = createControlIconSvg('chevron-down', 13);
+  chevron.classList.add('cvm-dropdown-chevron');
+
+  trigger.appendChild(valueSpan);
+  trigger.appendChild(chevron);
+
+  trigger.addEventListener('click', (e) => {
+    e.stopPropagation();
+    state.openDropdownId = isOpen ? null : config.id;
+    rerenderCurrent();
+  });
+
+  trigger.addEventListener('keydown', (e) => {
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !isOpen) {
+      e.preventDefault();
+      state.openDropdownId = config.id;
+      rerenderCurrent();
+      const firstOption = state.container.querySelector<HTMLButtonElement>(
+        '.cvm-dropdown-menu button[role="option"]',
+      );
+      firstOption?.focus();
+    }
+  });
+
+  row.appendChild(trigger);
+
+  if (isOpen) {
+    const menu = el(
+      'div',
+      config.placement === 'up' ? 'cvm-dropdown-menu cvm-dropdown-menu-up' : 'cvm-dropdown-menu'
+    );
+    menu.setAttribute('role', 'listbox');
+    menu.setAttribute('aria-label', config.ariaLabel);
+
+    const optionButtons: HTMLButtonElement[] = [];
+
+    for (const opt of config.options) {
+      const isSelected = opt.value === selectedOption?.value;
+      const optBtn = el('button', 'cvm-dropdown-option');
+      optBtn.type = 'button';
+      optBtn.setAttribute('role', 'option');
+      optBtn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+      optBtn.dataset.value = opt.value;
+      optBtn.title = opt.label;
+
+      const optLabel = el('span', 'cvm-dropdown-opt-label', opt.label);
+      optBtn.appendChild(optLabel);
+
+      if (isSelected) {
+        const check = createControlIconSvg('check', 13);
+        check.classList.add('cvm-dropdown-check');
+        optBtn.appendChild(check);
+      }
+
+      optBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        state.openDropdownId = null;
+        rerenderCurrent();
+        config.onSelect(opt.value);
+      });
+
+      optionButtons.push(optBtn);
+      menu.appendChild(optBtn);
+    }
+
+    menu.addEventListener('keydown', (e: KeyboardEvent) => {
+      const currentIdx = optionButtons.findIndex((btn) => btn === state.shadow.activeElement);
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        const nextIdx = currentIdx < 0 ? 0 : (currentIdx + 1) % optionButtons.length;
+        optionButtons[nextIdx]?.focus();
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        const prevIdx =
+          currentIdx <= 0 ? optionButtons.length - 1 : currentIdx - 1;
+        optionButtons[prevIdx]?.focus();
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        optionButtons[0]?.focus();
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        optionButtons[optionButtons.length - 1]?.focus();
+      }
+    });
+
+    row.appendChild(menu);
+
+    const onDocPointerDown = (event: PointerEvent) => {
+      const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
+      if (!path.includes(row)) {
+        state.openDropdownId = null;
+        rerenderCurrent();
+      }
+    };
+    document.addEventListener('pointerdown', onDocPointerDown);
+    state.cleanupDropdownListeners = () => {
+      document.removeEventListener('pointerdown', onDocPointerDown);
+    };
+  }
+
+  return row;
 }
 
 function renderCollapsedPill(
@@ -1284,6 +1578,7 @@ function renderExpandedCard(
   collapseBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     state.isCollapsed = true;
+    state.openDropdownId = null;
     rerenderCurrent();
   });
   headerActions.appendChild(collapseBtn);
@@ -1356,26 +1651,20 @@ function renderExpandedCard(
 
   // 1-click saved resume (CV) switcher when multiple CVs exist
   if ((renderState.resumes?.length ?? 0) > 1 && callbacks.onSelectResume) {
-    const cvRow = el('div', 'cvm-agent-row');
-    cvRow.appendChild(el('span', 'cvm-toggle-label', 'Active CV'));
-
-    const select = document.createElement('select');
-    select.className = 'cvm-agent-select';
-    select.setAttribute('aria-label', 'Active resume');
-
-    for (const cv of renderState.resumes ?? []) {
-      const opt = document.createElement('option');
-      opt.value = cv.id;
-      opt.textContent = `${cv.name} (${getAllResumeSkills(cv).length} skills)`;
-      opt.selected = cv.id === renderState.activeResumeId;
-      select.appendChild(opt);
-    }
-
-    select.addEventListener('change', () => {
-      callbacks.onSelectResume?.(select.value);
-    });
-    cvRow.appendChild(select);
-    body.appendChild(cvRow);
+    body.appendChild(
+      createCustomDropdown(state, {
+        id: 'resume',
+        label: 'Active CV',
+        ariaLabel: 'Active resume',
+        placement: 'down',
+        options: (renderState.resumes ?? []).map((cv) => ({
+          value: cv.id,
+          label: `${cv.name} (${getAllResumeSkills(cv).length} skills)`,
+        })),
+        selectedValue: renderState.activeResumeId ?? renderState.resumes?.[0]?.id ?? '',
+        onSelect: callbacks.onSelectResume,
+      }),
+    );
   }
 
   // Highlight toggle switch
@@ -1425,26 +1714,21 @@ function renderExpandedCard(
 
   // 1-click saved AI agent selector when multiple agents exist
   if (renderState.settings.aiAgents.length > 1 && callbacks.onSelectAgent) {
-    const agentRow = el('div', 'cvm-agent-row');
-    agentRow.appendChild(el('span', 'cvm-toggle-label', 'AI Agent'));
-
-    const select = document.createElement('select');
-    select.className = 'cvm-agent-select';
-    select.setAttribute('aria-label', 'Active AI agent');
-
-    for (const agent of renderState.settings.aiAgents) {
-      const opt = document.createElement('option');
-      opt.value = agent.id;
-      opt.textContent = `${agent.name} (${agent.model})`;
-      opt.selected = agent.id === renderState.settings.activeAgentId;
-      select.appendChild(opt);
-    }
-
-    select.addEventListener('change', () => {
-      callbacks.onSelectAgent?.(select.value);
-    });
-    agentRow.appendChild(select);
-    body.appendChild(agentRow);
+    body.appendChild(
+      createCustomDropdown(state, {
+        id: 'agent',
+        label: 'AI Agent',
+        ariaLabel: 'Active AI agent',
+        placement: 'up',
+        options: renderState.settings.aiAgents.map((agent) => ({
+          value: agent.id,
+          label: `${agent.name} (${agent.model})`,
+        })),
+        selectedValue:
+          renderState.settings.activeAgentId ?? renderState.settings.aiAgents[0]?.id ?? '',
+        onSelect: callbacks.onSelectAgent,
+      }),
+    );
   }
 
   // Footer action buttons
@@ -1491,6 +1775,8 @@ export function renderOverlay(
   const prevScrollTop = prevBody ? prevBody.scrollTop : 0;
 
   state.cleanupActiveDrag?.();
+  state.cleanupDropdownListeners?.();
+  state.cleanupDropdownListeners = null;
   state.lastRenderState = renderState;
   state.callbacks = callbacks;
 
@@ -1524,6 +1810,7 @@ export function renderOverlay(
 export function hideOverlay(): void {
   if (internalState) {
     internalState.cleanupActiveDrag?.();
+    internalState.cleanupDropdownListeners?.();
     internalState.unsubscribeSystemTheme();
     window.removeEventListener('resize', internalState.onWindowResize);
     internalState.host.remove();

@@ -180,23 +180,53 @@ function buildAnalysisPrompts(
   return { systemPrompt, userPrompt };
 }
 
+function formatRetryDelayHint(rawDetail: string): string {
+  const match = /retry in\s+(?:(\d+)h)?(?:(\d+)m)?(\d+(?:\.\d+)?)s/i.exec(rawDetail);
+  if (!match) return '';
+  const hours = Number(match[1] ?? 0);
+  const mins = Number(match[2] ?? 0);
+  const secs = Math.round(Number(match[3] ?? 0));
+  const parts: string[] = [];
+  if (hours > 0) parts.push(`${hours}h`);
+  if (mins > 0) parts.push(`${mins}m`);
+  if (parts.length === 0 && secs > 0) parts.push(`${secs}s`);
+  return parts.length > 0 ? ` Retry in ~${parts.join(' ')}.` : '';
+}
+
+function summarizeProviderDetail(rawDetail: string, maxLength = 160): string {
+  if (!rawDetail) return '';
+  // Strip verbose Google quota bullets and documentation URLs before truncating
+  const cleaned = rawDetail
+    .split(/\s*\*\s*Quota exceeded for metric:/i)[0]
+    .replace(/\b(?:For more information|To monitor your current usage|See)[^.\n]*https?:\/\/\S+\.?/gi, '')
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!cleaned) return '';
+  if (cleaned.length <= maxLength) return cleaned;
+  return `${cleaned.slice(0, maxLength - 3).trimEnd()}...`;
+}
+
 async function extractProviderError(response: Response, provider: ActiveAIProvider): Promise<string> {
   const label = provider === 'gemini' ? 'Gemini' : 'OpenAI';
-  let detail = '';
+  let rawDetail = '';
 
   try {
     const body = (await response.json()) as { error?: { message?: string } };
     if (body?.error?.message) {
-      detail = body.error.message;
+      rawDetail = body.error.message;
     }
   } catch {
     // Ignore non-JSON error bodies
   }
 
+  const detail = summarizeProviderDetail(rawDetail);
+
   if (
     response.status === 401 ||
     response.status === 403 ||
-    (response.status === 400 && /api[_ ]?key/i.test(detail))
+    (response.status === 400 && /api[_ ]?key/i.test(rawDetail))
   ) {
     return `${label} authentication failed (${response.status}). Check your API key.${detail ? ` ${detail}` : ''}`;
   }
@@ -204,7 +234,12 @@ async function extractProviderError(response: Response, provider: ActiveAIProvid
     return `${label} model not found (404). Verify the model name.${detail ? ` ${detail}` : ''}`;
   }
   if (response.status === 429) {
-    return `${label} rate limit or quota exceeded (429).${detail ? ` ${detail}` : ''}`;
+    const retryHint = formatRetryDelayHint(rawDetail);
+    const isFreeTierZero = /free\s*tier|limit:\s*0/i.test(rawDetail);
+    if (isFreeTierZero) {
+      return `${label} free-tier quota reached (429). Try another model or check your billing/limits.${retryHint}`;
+    }
+    return `${label} rate limit or quota exceeded (429). Try again shortly or switch to another model.${retryHint}`;
   }
   if (response.status === 503) {
     return `${label} service temporarily overloaded (503).${detail ? ` ${detail}` : ''} Try again shortly or switch to another model (e.g. gemini-4-hydrogen or gemini-3.5-flash-lite).`;
