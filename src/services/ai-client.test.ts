@@ -364,4 +364,43 @@ describe('Gemini & OpenAI network calls', () => {
       vi.useRealTimers();
     }
   });
+
+  it('condenses verbose Gemini 429 quota walls of text into a concise message', async () => {
+    vi.useFakeTimers();
+    try {
+      const verbose429Message = [
+        'You exceeded your current quota, please check your plan and billing details.',
+        'For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits.',
+        '* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: 0, model: gemini-4-neon.',
+        '* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 0, model: gemini-4-neon.',
+        'Please retry in 7h52m31.668518436s.',
+      ].join(' ');
+
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockImplementation(async () =>
+          new Response(JSON.stringify({ error: { message: verbose429Message } }), { status: 429 }),
+        ),
+      );
+
+      const errPromise = runAIAnalysis(
+        { provider: 'gemini', apiKey: 'AIza-test', model: 'gemini-4-neon' },
+        sampleJob,
+        sampleResume,
+        sampleMatch,
+      ).catch((err: unknown) => err);
+
+      await vi.runAllTimersAsync();
+      const caught = await errPromise;
+      expect(caught).toBeInstanceOf(Error);
+      const message = (caught as Error).message;
+      expect(message).toContain('429');
+      expect(message).toContain('Retry in ~7h 52m.');
+      expect(message).not.toContain('generativelanguage.googleapis.com');
+      expect(message).not.toContain('7h52m31.668518436s');
+      expect(message.length).toBeLessThan(160);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

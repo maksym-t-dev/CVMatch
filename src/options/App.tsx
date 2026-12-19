@@ -2135,7 +2135,9 @@ export default function App() {
                           ) : (
                             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-500 dark:text-rose-400" />
                           )}
-                          <span>{testResult.message}</span>
+                          <span className="min-w-0 break-words [overflow-wrap:anywhere]">
+                            {testResult.message}
+                          </span>
                         </div>
                       )}
                     </div>

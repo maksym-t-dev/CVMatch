@@ -138,6 +138,7 @@ describe('Shadow DOM overlay', () => {
     expect(styleText).toContain('--cvm-card-border: none');
     expect(styleText).toContain('--cvm-header-border: none');
     expect(styleText).toContain('--cvm-accent:');
+    expect(styleText).toContain('overflow-wrap: anywhere');
     expect(shadow?.querySelector('.cvm-brand svg.cvm-brand-logo')).not.toBeNull();
 
     const themeBtn = shadow?.querySelector('button[aria-label="Switch color theme"]') as
@@ -214,20 +215,27 @@ describe('Shadow DOM overlay', () => {
     );
 
     const shadow = document.getElementById(OVERLAY_HOST_ID)?.shadowRoot;
-    const select = shadow?.querySelector('select[aria-label="Active AI agent"]') as
-      | HTMLSelectElement
+    const trigger = shadow?.querySelector('button[aria-label="Active AI agent"]') as
+      | HTMLButtonElement
       | null;
-    expect(select).not.toBeNull();
-    expect(select?.options).toHaveLength(2);
-    expect(select?.options[0].textContent).toBe('Fast Gemini (gemini-4-hydrogen)');
-    expect(select?.options[1].textContent).toBe('Deep GPT-6 (gpt-6.2-sol)');
-    expect(select?.value).toBe('a1');
+    expect(trigger).not.toBeNull();
+    expect(trigger?.textContent).toBe('Fast Gemini (gemini-4-hydrogen)');
+    expect(trigger?.getAttribute('aria-expanded')).toBe('false');
 
-    if (select) {
-      select.value = 'a2';
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-    }
+    trigger?.click();
+    const listbox = shadow?.querySelector('[role="listbox"][aria-label="Active AI agent"]');
+    expect(listbox).not.toBeNull();
+    const options = Array.from(
+      listbox?.querySelectorAll<HTMLButtonElement>('button[role="option"]') ?? [],
+    );
+    expect(options).toHaveLength(2);
+    expect(options[0].textContent).toBe('Fast Gemini (gemini-4-hydrogen)');
+    expect(options[0].getAttribute('aria-selected')).toBe('true');
+    expect(options[1].textContent).toBe('Deep GPT-6 (gpt-6.2-sol)');
+
+    options[1].click();
     expect(onSelectAgent).toHaveBeenCalledWith('a2');
+    expect(shadow?.querySelector('[role="listbox"][aria-label="Active AI agent"]')).toBeNull();
   });
 
   it('renders a 1-click saved resume selector when multiple CVs exist and invokes onSelectResume', () => {
@@ -288,19 +296,34 @@ describe('Shadow DOM overlay', () => {
     );
 
     const shadow = document.getElementById(OVERLAY_HOST_ID)?.shadowRoot;
-    const select = shadow?.querySelector('select[aria-label="Active resume"]') as
-      | HTMLSelectElement
+    const trigger = shadow?.querySelector('button[aria-label="Active resume"]') as
+      | HTMLButtonElement
       | null;
-    expect(select).not.toBeNull();
-    expect(select?.options).toHaveLength(2);
-    expect(select?.options[0].textContent).toBe('Frontend CV (2 skills)');
-    expect(select?.options[1].textContent).toBe('GenAI CV (2 skills)');
-    expect(select?.value).toBe('cv-1');
+    expect(trigger).not.toBeNull();
+    expect(trigger?.textContent).toBe('Frontend CV (2 skills)');
 
-    if (select) {
-      select.value = 'cv-2';
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-    }
+    trigger?.click();
+    const listbox = shadow?.querySelector('[role="listbox"][aria-label="Active resume"]');
+    expect(listbox).not.toBeNull();
+    const options = Array.from(
+      listbox?.querySelectorAll<HTMLButtonElement>('button[role="option"]') ?? [],
+    );
+    expect(options).toHaveLength(2);
+    expect(options[0].textContent).toBe('Frontend CV (2 skills)');
+    expect(options[1].textContent).toBe('GenAI CV (2 skills)');
+
+    // Pressing Escape closes the open dropdown without closing the overlay
+    const root = shadow?.querySelector('.cvm-root') as HTMLElement | null;
+    root?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(shadow?.querySelector('[role="listbox"][aria-label="Active resume"]')).toBeNull();
+    expect(document.getElementById(OVERLAY_HOST_ID)).not.toBeNull();
+
+    // Reopen and pick second CV
+    (shadow?.querySelector('button[aria-label="Active resume"]') as HTMLButtonElement | null)?.click();
+    const secondOption = shadow?.querySelector(
+      '[role="listbox"][aria-label="Active resume"] button[data-value="cv-2"]',
+    ) as HTMLButtonElement | null;
+    secondOption?.click();
     expect(onSelectResume).toHaveBeenCalledWith('cv-2');
   });
 
