@@ -22,6 +22,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  RotateCcw,
   ShieldCheck,
   Sliders,
   Sparkles,
@@ -59,6 +60,18 @@ import type {
   SavedResumeProfile,
   ThemeMode,
 } from '../shared/types.ts';
+import {
+  areHighlightSettingsEqual,
+  cloneAgentDraft,
+  cloneHighlightSettings,
+  cloneResumeDraft,
+  createResumeDraftFromProfile,
+  isAgentDraftDirty,
+  isResumeDraftDirty,
+  type AgentDraft,
+  type HighlightSettings,
+  type ResumeDraft,
+} from './dirty-state.ts';
 
 type OptionsTab = 'resume' | 'highlighting' | 'ai';
 
@@ -78,14 +91,6 @@ const DEFAULT_MODEL_FOR_PROVIDER: Record<AIProvider, string> = {
   gemini: 'gemini-4-hydrogen',
   openai: 'gpt-6.2-sol',
 };
-
-interface AgentDraft {
-  id: string | null;
-  name: string;
-  provider: Exclude<AIProvider, 'none'>;
-  model: string;
-  apiKey: string;
-}
 
 function createEmptyAgentDraft(provider: Exclude<AIProvider, 'none'> = 'gemini'): AgentDraft {
   return {
@@ -109,15 +114,6 @@ function maskApiKey(apiKey: string): string {
   if (!trimmed) return 'No API key';
   if (trimmed.length <= 8) return '••••••••';
   return `${trimmed.slice(0, 4)}••••${trimmed.slice(-4)}`;
-}
-
-interface ResumeDraft {
-  id: string | null;
-  name: string;
-  rawText: string;
-  fileName?: string;
-  skills: string[];
-  customSkills: string[];
 }
 
 function createEmptyResumeDraft(): ResumeDraft {
@@ -208,6 +204,9 @@ export default function App() {
   // Resume library & editor state
   const [resumeEditorMode, setResumeEditorMode] = useState<'closed' | 'create' | 'edit'>('closed');
   const [resumeDraft, setResumeDraft] = useState<ResumeDraft>(() => createEmptyResumeDraft());
+  const [resumeBaselineDraft, setResumeBaselineDraft] = useState<ResumeDraft>(() =>
+    createEmptyResumeDraft(),
+  );
   const [confirmDeleteResumeId, setConfirmDeleteResumeId] = useState<string | null>(null);
   const [switchingResumeId, setSwitchingResumeId] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -216,7 +215,6 @@ export default function App() {
   const [extractNotice, setExtractNotice] = useState<string | null>(null);
   const [customSkillInput, setCustomSkillInput] = useState('');
   const [savingResume, setSavingResume] = useState(false);
-  const [resumeDirty, setResumeDirty] = useState(false);
   const [resumeSaveError, setResumeSaveError] = useState<string | null>(null);
   const [confirmClearResume, setConfirmClearResume] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -224,7 +222,9 @@ export default function App() {
 
   // Settings tabs state
   const [savingSettings, setSavingSettings] = useState(false);
-  const [settingsDirty, setSettingsDirty] = useState(false);
+  const [savedHighlightSettings, setSavedHighlightSettings] = useState<HighlightSettings>(() =>
+    cloneHighlightSettings(DEFAULT_SETTINGS.highlight),
+  );
   const [settingsError, setSettingsError] = useState<string | null>(null);
 
   // Floating save confirmation toast (auto-dismisses after 3s)
@@ -234,7 +234,9 @@ export default function App() {
   // AI agents & editor state
   const [editorMode, setEditorMode] = useState<'closed' | 'create' | 'edit'>('closed');
   const [agentDraft, setAgentDraft] = useState<AgentDraft>(() => createEmptyAgentDraft('gemini'));
-  const [agentFormDirty, setAgentFormDirty] = useState(false);
+  const [agentBaselineDraft, setAgentBaselineDraft] = useState<AgentDraft>(() =>
+    createEmptyAgentDraft('gemini'),
+  );
   const [agentFormError, setAgentFormError] = useState<string | null>(null);
   const [savingAgent, setSavingAgent] = useState(false);
   const [confirmDeleteAgentId, setConfirmDeleteAgentId] = useState<string | null>(null);
@@ -322,6 +324,19 @@ export default function App() {
     };
   }, []);
 
+  const resumeDirty = useMemo(
+    () => isResumeDraftDirty(resumeDraft, resumeBaselineDraft),
+    [resumeDraft, resumeBaselineDraft],
+  );
+  const settingsDirty = useMemo(
+    () => !areHighlightSettingsEqual(settings.highlight, savedHighlightSettings),
+    [settings.highlight, savedHighlightSettings],
+  );
+  const agentFormDirty = useMemo(
+    () => isAgentDraftDirty(agentDraft, agentBaselineDraft),
+    [agentDraft, agentBaselineDraft],
+  );
+
   const loadInitialState = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
@@ -330,6 +345,7 @@ export default function App() {
       setResumes(payload.resumes);
       setActiveResumeId(payload.activeResumeId);
       setSettings(payload.settings);
+      setSavedHighlightSettings(cloneHighlightSettings(payload.settings.highlight));
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'Failed to load saved settings.');
     } finally {
@@ -365,6 +381,7 @@ export default function App() {
         void sendRuntimeMessage<GetStatePayload>({ type: 'GET_STATE' })
           .then((payload) => {
             setSettings(payload.settings);
+            setSavedHighlightSettings(cloneHighlightSettings(payload.settings.highlight));
           })
           .catch(() => undefined);
       }
@@ -407,12 +424,14 @@ export default function App() {
   const showResumeEditor = resumeEditorMode !== 'closed' || resumes.length === 0;
 
   const handleOpenCreateResume = () => {
-    setResumeDraft(createEmptyResumeDraft());
+    const emptyDraft = createEmptyResumeDraft();
+    setResumeDraft(emptyDraft);
+    setResumeBaselineDraft(cloneResumeDraft(emptyDraft));
     setResumeEditorMode('create');
-    setResumeDirty(false);
     setResumeSaveError(null);
     setPdfError(null);
     setExtractNotice(null);
+    setCustomSkillInput('');
     setConfirmClearResume(false);
     setConfirmDeleteResumeId(null);
     window.requestAnimationFrame(() => {
@@ -421,19 +440,14 @@ export default function App() {
   };
 
   const handleStartEditResume = (cv: SavedResumeProfile) => {
-    setResumeDraft({
-      id: cv.id,
-      name: cv.name,
-      rawText: cv.rawText,
-      fileName: cv.fileName,
-      skills: [...cv.skills],
-      customSkills: [...cv.customSkills],
-    });
+    const draft = createResumeDraftFromProfile(cv);
+    setResumeDraft(draft);
+    setResumeBaselineDraft(cloneResumeDraft(draft));
     setResumeEditorMode('edit');
-    setResumeDirty(false);
     setResumeSaveError(null);
     setPdfError(null);
     setExtractNotice(null);
+    setCustomSkillInput('');
     setConfirmClearResume(false);
     setConfirmDeleteResumeId(null);
     window.requestAnimationFrame(() => {
@@ -442,12 +456,23 @@ export default function App() {
   };
 
   const handleCancelResumeEditor = () => {
+    const emptyDraft = createEmptyResumeDraft();
     setResumeEditorMode('closed');
-    setResumeDraft(createEmptyResumeDraft());
-    setResumeDirty(false);
+    setResumeDraft(emptyDraft);
+    setResumeBaselineDraft(cloneResumeDraft(emptyDraft));
     setResumeSaveError(null);
     setPdfError(null);
     setExtractNotice(null);
+    setCustomSkillInput('');
+    setConfirmClearResume(false);
+  };
+
+  const handleResetResumeDraft = () => {
+    setResumeDraft(cloneResumeDraft(resumeBaselineDraft));
+    setResumeSaveError(null);
+    setPdfError(null);
+    setExtractNotice(null);
+    setCustomSkillInput('');
     setConfirmClearResume(false);
   };
 
@@ -535,7 +560,6 @@ export default function App() {
         fileName: file.name,
         skills: extracted,
       }));
-      setResumeDirty(true);
       setResumeSaveError(null);
       setExtractNotice(
         `Parsed "${file.name}" and extracted ${extracted.length} skill${
@@ -586,7 +610,6 @@ export default function App() {
       ...prev,
       rawText: value,
     }));
-    setResumeDirty(true);
     setResumeSaveError(null);
   };
 
@@ -597,7 +620,6 @@ export default function App() {
       ...prev,
       skills: extracted,
     }));
-    setResumeDirty(true);
     setResumeSaveError(null);
     setExtractNotice(
       `Extracted ${extracted.length} recognized skill${
@@ -651,7 +673,6 @@ export default function App() {
 
     setCustomSkillInput('');
     if (addedCount > 0) {
-      setResumeDirty(true);
       setResumeSaveError(null);
     }
   };
@@ -668,7 +689,7 @@ export default function App() {
       ...prev,
       [source]: prev[source].filter((s) => s !== skillToRemove),
     }));
-    setResumeDirty(true);
+    setResumeSaveError(null);
   };
 
   const handleClearResume = () => {
@@ -682,7 +703,6 @@ export default function App() {
       name: prev.name,
     }));
     setConfirmClearResume(false);
-    setResumeDirty(true);
     setExtractNotice(null);
     setPdfError(null);
   };
@@ -737,10 +757,11 @@ export default function App() {
       setResumes(savedLib.resumes);
       setActiveResumeId(savedLib.activeResumeId);
 
-      setResumeDirty(false);
+      const emptyDraft = createEmptyResumeDraft();
       setConfirmClearResume(false);
       setResumeEditorMode('closed');
-      setResumeDraft(createEmptyResumeDraft());
+      setResumeDraft(emptyDraft);
+      setResumeBaselineDraft(cloneResumeDraft(emptyDraft));
       showSavedToast(
         autoExtracted
           ? `Saved "${resolvedName}" (${nextSkills.length} skills extracted)`
@@ -764,13 +785,22 @@ export default function App() {
         [key]: value,
       },
     }));
-    setSettingsDirty(true);
+    setSettingsError(null);
+  };
+
+  const handleResetSettings = () => {
+    setSettings((prev) => ({
+      ...prev,
+      highlight: cloneHighlightSettings(savedHighlightSettings),
+    }));
+    setSettingsError(null);
   };
 
   const handleOpenCreateAgent = () => {
-    setAgentDraft(createEmptyAgentDraft('gemini'));
+    const emptyDraft = createEmptyAgentDraft('gemini');
+    setAgentDraft(emptyDraft);
+    setAgentBaselineDraft(cloneAgentDraft(emptyDraft));
     setEditorMode('create');
-    setAgentFormDirty(false);
     setAgentFormError(null);
     setTestResult(null);
     setShowApiKey(false);
@@ -781,15 +811,16 @@ export default function App() {
   };
 
   const handleStartEditAgent = (agent: AIAgentProfile) => {
-    setAgentDraft({
+    const draft: AgentDraft = {
       id: agent.id,
       name: agent.name,
       provider: agent.provider,
       model: agent.model,
       apiKey: agent.apiKey,
-    });
+    };
+    setAgentDraft(draft);
+    setAgentBaselineDraft(cloneAgentDraft(draft));
     setEditorMode('edit');
-    setAgentFormDirty(false);
     setAgentFormError(null);
     setTestResult(null);
     setShowApiKey(false);
@@ -800,9 +831,17 @@ export default function App() {
   };
 
   const handleCancelAgentEditor = () => {
+    const emptyDraft = createEmptyAgentDraft('gemini');
     setEditorMode('closed');
-    setAgentDraft(createEmptyAgentDraft('gemini'));
-    setAgentFormDirty(false);
+    setAgentDraft(emptyDraft);
+    setAgentBaselineDraft(cloneAgentDraft(emptyDraft));
+    setAgentFormError(null);
+    setTestResult(null);
+    setShowApiKey(false);
+  };
+
+  const handleResetAgentDraft = () => {
+    setAgentDraft(cloneAgentDraft(agentBaselineDraft));
     setAgentFormError(null);
     setTestResult(null);
     setShowApiKey(false);
@@ -821,7 +860,6 @@ export default function App() {
         model: shouldResetModel ? DEFAULT_MODEL_FOR_PROVIDER[provider] : prev.model,
       };
     });
-    setAgentFormDirty(true);
     setAgentFormError(null);
     setTestResult(null);
   };
@@ -834,7 +872,6 @@ export default function App() {
       ...prev,
       [key]: value,
     }));
-    setAgentFormDirty(true);
     setAgentFormError(null);
     if (key === 'model' || key === 'apiKey') {
       setTestResult(null);
@@ -883,8 +920,9 @@ export default function App() {
     const wasActive = settings.activeAgentId === agent.id;
     const nextActive = wasActive ? (remaining[0] ?? null) : (remaining.find((item) => item.id === settings.activeAgentId) ?? null);
 
-    const nextSettings: ExtensionSettings = {
+    const persistedSettings: ExtensionSettings = {
       ...settings,
+      highlight: cloneHighlightSettings(savedHighlightSettings),
       aiAgents: remaining,
       activeAgentId: nextActive ? nextActive.id : null,
       ai: nextActive
@@ -893,8 +931,13 @@ export default function App() {
     };
 
     try {
-      await sendRuntimeMessage({ type: 'SAVE_SETTINGS', settings: nextSettings });
-      setSettings(nextSettings);
+      await sendRuntimeMessage({ type: 'SAVE_SETTINGS', settings: persistedSettings });
+      setSettings((prev) => ({
+        ...prev,
+        aiAgents: persistedSettings.aiAgents,
+        activeAgentId: persistedSettings.activeAgentId,
+        ai: persistedSettings.ai,
+      }));
       setConfirmDeleteAgentId(null);
       if (agentDraft.id === agent.id) {
         handleCancelAgentEditor();
@@ -986,8 +1029,9 @@ export default function App() {
         ? savedAgent
         : (nextAgents.find((item) => item.id === settings.activeAgentId) ?? savedAgent);
 
-      const nextSettings: ExtensionSettings = {
+      const persistedSettings: ExtensionSettings = {
         ...settings,
+        highlight: cloneHighlightSettings(savedHighlightSettings),
         aiAgents: nextAgents,
         activeAgentId: nextActiveAgent.id,
         ai: {
@@ -997,11 +1041,17 @@ export default function App() {
         },
       };
 
-      await sendRuntimeMessage({ type: 'SAVE_SETTINGS', settings: nextSettings });
-      setSettings(nextSettings);
-      setAgentFormDirty(false);
+      await sendRuntimeMessage({ type: 'SAVE_SETTINGS', settings: persistedSettings });
+      setSettings((prev) => ({
+        ...prev,
+        aiAgents: persistedSettings.aiAgents,
+        activeAgentId: persistedSettings.activeAgentId,
+        ai: persistedSettings.ai,
+      }));
+      const emptyDraft = createEmptyAgentDraft('gemini');
       setEditorMode('closed');
-      setAgentDraft(createEmptyAgentDraft('gemini'));
+      setAgentDraft(emptyDraft);
+      setAgentBaselineDraft(cloneAgentDraft(emptyDraft));
       setTestResult(null);
       showSavedToast(`Agent "${savedAgent.name}" saved`);
     } catch (err) {
@@ -1016,7 +1066,7 @@ export default function App() {
     setSettingsError(null);
     try {
       await sendRuntimeMessage({ type: 'SAVE_SETTINGS', settings });
-      setSettingsDirty(false);
+      setSavedHighlightSettings(cloneHighlightSettings(settings.highlight));
       showSavedToast('Settings saved');
     } catch (err) {
       setSettingsError(
@@ -1419,7 +1469,7 @@ export default function App() {
                           value={resumeDraft.name}
                           onChange={(e) => {
                             setResumeDraft((prev) => ({ ...prev, name: e.target.value }));
-                            setResumeDirty(true);
+                            setResumeSaveError(null);
                           }}
                           placeholder="e.g. Frontend React CV, Backend Node.js, GenAI Engineer"
                           className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-400/40 dark:focus:border-slate-600 dark:focus:ring-slate-600/40 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-600"
@@ -2203,11 +2253,21 @@ export default function App() {
                   <button
                     type="button"
                     onClick={handleCancelResumeEditor}
-                    className="rounded-xl bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-200/70 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                    disabled={savingResume}
+                    className="rounded-xl bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-200/70 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                   >
                     Cancel
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={handleResetResumeDraft}
+                  disabled={savingResume}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-200/70 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>Reset</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => void handleSaveResume()}
@@ -2233,11 +2293,21 @@ export default function App() {
                   <button
                     type="button"
                     onClick={handleCancelAgentEditor}
-                    className="rounded-xl bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-200/70 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                    disabled={savingAgent || testingAI}
+                    className="rounded-xl bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-200/70 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                   >
                     Cancel
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={handleResetAgentDraft}
+                  disabled={savingAgent || testingAI}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-200/70 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>Reset</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => void handleSaveAgent()}
@@ -2260,24 +2330,35 @@ export default function App() {
                 </button>
               </div>
             ) : (
-              <button
-                type="button"
-                onClick={() => void handleSaveSettings()}
-                disabled={savingSettings}
-                className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-orange-500 dark:hover:bg-orange-400"
-              >
-                {savingSettings ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>Saving...</span>
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="h-4 w-4" />
-                    <span>Save Settings</span>
-                  </>
-                )}
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleResetSettings}
+                  disabled={savingSettings}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-200/70 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>Reset</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleSaveSettings()}
+                  disabled={savingSettings}
+                  className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-orange-500 dark:hover:bg-orange-400"
+                >
+                  {savingSettings ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <span>Saving...</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="h-4 w-4" />
+                      <span>Save Settings</span>
+                    </>
+                  )}
+                </button>
+              </div>
             )}
           </div>
         </div>
