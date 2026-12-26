@@ -99,11 +99,24 @@ describe('AI host permissions', () => {
     expect(chromeRequest).not.toHaveBeenCalled();
   });
 
-  it('falls back to true when permissions API is unavailable', async () => {
+  it('fails closed (returns false) when permissions API is unavailable', async () => {
     vi.stubGlobal('browser', undefined);
     vi.stubGlobal('chrome', undefined);
 
-    await expect(hasAIHostPermission('gemini')).resolves.toBe(true);
-    await expect(ensureAIHostPermission('openai')).resolves.toBe(true);
+    await expect(hasAIHostPermission('gemini')).resolves.toBe(false);
+    await expect(ensureAIHostPermission('openai')).resolves.toBe(false);
+  });
+
+  it('returns false for unknown or prototype provider names', async () => {
+    const contains = vi.fn().mockResolvedValue(true);
+    const request = vi.fn().mockResolvedValue(true);
+    vi.stubGlobal('chrome', { permissions: { contains, request } });
+
+    await expect(hasAIHostPermission('toString' as never)).resolves.toBe(false);
+    await expect(hasAIHostPermission('__proto__' as never)).resolves.toBe(false);
+    await expect(ensureAIHostPermission('toString' as never)).resolves.toBe(false);
+    await expect(ensureAIHostPermission('__proto__' as never)).resolves.toBe(false);
+    expect(contains).not.toHaveBeenCalled();
+    expect(request).not.toHaveBeenCalled();
   });
 });

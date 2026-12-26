@@ -14,17 +14,27 @@ function getPermissionsApi(): typeof chrome.permissions | undefined {
   return typeof chrome !== 'undefined' ? chrome.permissions : undefined;
 }
 
+function getProviderOrigins(provider: AIProvider): string[] | null {
+  if (typeof provider !== 'string' || !Object.hasOwn(AI_HOST_ORIGINS, provider)) {
+    return null;
+  }
+  return AI_HOST_ORIGINS[provider as Exclude<AIProvider, 'none'>];
+}
+
 /**
  * Checks whether host permission for the chosen AI provider is currently granted.
  */
 export async function hasAIHostPermission(provider: AIProvider): Promise<boolean> {
   if (provider === 'none') return true;
+  const origins = getProviderOrigins(provider);
+  if (!origins) {
+    return false;
+  }
   const permissionsApi = getPermissionsApi();
   if (!permissionsApi?.contains) {
-    return true;
+    return false;
   }
 
-  const origins = AI_HOST_ORIGINS[provider];
   try {
     return Boolean(await permissionsApi.contains({ origins }));
   } catch {
@@ -40,12 +50,15 @@ export async function hasAIHostPermission(provider: AIProvider): Promise<boolean
  */
 export async function ensureAIHostPermission(provider: AIProvider): Promise<boolean> {
   if (provider === 'none') return true;
+  const origins = getProviderOrigins(provider);
+  if (!origins) {
+    return false;
+  }
   const permissionsApi = getPermissionsApi();
   if (!permissionsApi?.request) {
-    return true;
+    return false;
   }
 
-  const origins = AI_HOST_ORIGINS[provider];
   try {
     return Boolean(await permissionsApi.request({ origins }));
   } catch {

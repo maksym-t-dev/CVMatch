@@ -10,6 +10,12 @@ const MARK_SELECTOR = 'mark[data-cvmatch-mark="true"]';
 const SKIP_ANCESTOR_SELECTOR =
   'script, style, noscript, textarea, input, select, option, mark[data-cvmatch-mark], #cvmatch-overlay-host';
 
+const MAX_TERMS = 250;
+const MAX_TERM_LENGTH = 80;
+const MAX_TEXT_NODES = 5_000;
+const MAX_TOTAL_CHARS = 250_000;
+const MAX_MARKS = 600;
+
 interface TermDescriptor {
   term: string;
   key: string;
@@ -90,11 +96,12 @@ function collectTermDescriptors(match: MatchAnalysisResult): TermDescriptor[] {
       const candidates = item.matchedTerms.length > 0 ? item.matchedTerms : [item.name];
       for (const rawTerm of candidates) {
         const term = rawTerm.trim();
-        if (!term) continue;
-        const key = term.toLowerCase();
+        if (!term || term.length > MAX_TERM_LENGTH) continue;
+        const key = term.replace(/\s+/g, ' ').toLowerCase();
         const existing = map.get(key);
         // Matched takes precedence if a term ever appears in both lists
         if (existing && existing.status === 'matched') continue;
+        if (!existing && map.size >= MAX_TERMS) continue;
 
         map.set(key, {
           term,
@@ -115,10 +122,11 @@ function collectTermDescriptors(match: MatchAnalysisResult): TermDescriptor[] {
 function buildCombinedRegex(terms: TermDescriptor[]): RegExp | null {
   if (terms.length === 0) return null;
 
-  const patternParts = terms.map((descriptor) =>
-    escapeRegExp(descriptor.term).replace(/\s+/g, '\\s+')
-  );
-  const pattern = `${TOKEN_BOUNDARY_LOOKBEHIND}(${patternParts.join('|')})${TOKEN_BOUNDARY_LOOKAHEAD}`;
+  const patternParts = terms.map((descriptor) => {
+    const collapsed = descriptor.term.replace(/\s+/g, ' ');
+    return escapeRegExp(collapsed).replace(/ /g, '\\s+');
+  });
+  const pattern = `${TOKEN_BOUNDARY_LOOKBEHIND}(?:${patternParts.join('|')})${TOKEN_BOUNDARY_LOOKAHEAD}`;
   return new RegExp(pattern, 'gi');
 }
 
@@ -134,10 +142,6 @@ function createMarkElement(text: string, descriptor: TermDescriptor): HTMLElemen
   const mark = document.createElement('mark');
   mark.setAttribute('data-cvmatch-mark', 'true');
   mark.setAttribute('data-cvmatch-status', descriptor.status);
-  mark.title =
-    descriptor.status === 'matched'
-      ? `CVMatch: In your CV (${descriptor.skillName})`
-      : `CVMatch: Missing from CV (${descriptor.skillName})`;
   mark.textContent = text;
   return mark;
 }
@@ -147,6 +151,10 @@ function createMarkElement(text: string, descriptor: TermDescriptor): HTMLElemen
  * Returns the number of `<mark>` elements created.
  */
 export function applyHighlights(container: HTMLElement, match: MatchAnalysisResult): number {
+  if (container.closest(SKIP_ANCESTOR_SELECTOR)) {
+    return 0;
+  }
+
   clearHighlights(container);
 
   const descriptors = collectTermDescriptors(match);
@@ -159,35 +167,45 @@ export function applyHighlights(container: HTMLElement, match: MatchAnalysisResu
 
   const lookup = new Map<string, TermDescriptor>();
   for (const descriptor of descriptors) {
-    lookup.set(descriptor.key.replace(/\s+/g, ' '), descriptor);
+    lookup.set(descriptor.key, descriptor);
   }
 
   const textNodes: Text[] = [];
-  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, {
-    acceptNode(node) {
-      if (!node.nodeValue || !node.nodeValue.trim()) {
-        return NodeFilter.FILTER_REJECT;
-      }
-      const parentEl = node.parentElement;
-      if (!parentEl) {
-        return NodeFilter.FILTER_REJECT;
-      }
-      if (parentEl.closest(SKIP_ANCESTOR_SELECTOR)) {
-        return NodeFilter.FILTER_REJECT;
-      }
-      return NodeFilter.FILTER_ACCEPT;
-    },
-  });
+  let totalChars = 0;
+  const walker = document.createTreeWalker(
+    container,
+    NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+    {
+      acceptNode(node) {
+        if (node.nodeType === Node.ELEMENT_NODE) {
+          return (node as Element).matches(SKIP_ANCESTOR_SELECTOR)
+            ? NodeFilter.FILTER_REJECT
+            : NodeFilter.FILTER_SKIP;
+        }
+        if (!node.nodeValue || !node.nodeValue.trim()) {
+          return NodeFilter.FILTER_REJECT;
+        }
+        return NodeFilter.FILTER_ACCEPT;
+      },
+    }
+  );
 
   let current = walker.nextNode();
   while (current) {
-    textNodes.push(current as Text);
+    const textNode = current as Text;
+    const len = textNode.nodeValue?.length ?? 0;
+    if (textNodes.length >= MAX_TEXT_NODES || totalChars + len > MAX_TOTAL_CHARS) {
+      break;
+    }
+    textNodes.push(textNode);
+    totalChars += len;
     current = walker.nextNode();
   }
 
   let markCount = 0;
 
   for (const textNode of textNodes) {
+    if (markCount >= MAX_MARKS) break;
     const text = textNode.nodeValue;
     if (!text) continue;
 
@@ -197,7 +215,7 @@ export function applyHighlights(container: HTMLElement, match: MatchAnalysisResu
     const fragment = document.createDocumentFragment();
 
     let result = regex.exec(text);
-    while (result !== null) {
+    while (result !== null && markCount < MAX_MARKS) {
       const matchedText = result[0];
       const matchStart = result.index;
       const matchEnd = matchStart + matchedText.length;

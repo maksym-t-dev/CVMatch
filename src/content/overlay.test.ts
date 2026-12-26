@@ -1,10 +1,37 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS } from '../shared/storage';
-import { OVERLAY_HOST_ID, hideOverlay, renderOverlay } from './overlay';
+import {
+  OVERLAY_HOST_ID,
+  hideOverlay,
+  renderOverlay,
+  setEnforceTrustedEventsForTesting,
+} from './overlay';
 
 describe('Shadow DOM overlay', () => {
+  const shadowRoots = new WeakMap<Element, ShadowRoot>();
+  const origAttachShadow = HTMLElement.prototype.attachShadow;
+
+  const getShadowRoot = (): ShadowRoot | null => {
+    const host = document.getElementById(OVERLAY_HOST_ID);
+    return host ? (shadowRoots.get(host) ?? null) : null;
+  };
+
+  beforeEach(() => {
+    setEnforceTrustedEventsForTesting(false);
+    vi.spyOn(HTMLElement.prototype, 'attachShadow').mockImplementation(function (
+      this: HTMLElement,
+      init: ShadowRootInit,
+    ) {
+      const root = origAttachShadow.call(this, init);
+      shadowRoots.set(this, root);
+      return root;
+    });
+  });
+
   afterEach(() => {
     hideOverlay();
+    setEnforceTrustedEventsForTesting(true);
+    vi.restoreAllMocks();
   });
 
   it('mounts on documentElement, escapes untrusted HTML, and renders full AI analysis', () => {
@@ -78,7 +105,8 @@ describe('Shadow DOM overlay', () => {
     expect(host?.parentElement).toBe(document.documentElement);
     expect(document.body.querySelector(`#${OVERLAY_HOST_ID}`)).toBeNull();
 
-    const shadow = host?.shadowRoot;
+    expect(host?.shadowRoot).toBeNull();
+    const shadow = getShadowRoot();
     expect(shadow).not.toBeNull();
     expect(shadow?.querySelectorAll('img')).toHaveLength(0);
     expect(shadow?.querySelectorAll('script')).toHaveLength(0);
@@ -130,7 +158,7 @@ describe('Shadow DOM overlay', () => {
     };
 
     renderOverlay({ ...baseState, settings: { ...DEFAULT_SETTINGS, theme: 'dark' } }, callbacks);
-    const shadow = document.getElementById(OVERLAY_HOST_ID)?.shadowRoot;
+    const shadow = getShadowRoot();
     const root = shadow?.querySelector('.cvm-root') as HTMLElement | null;
     expect(root?.dataset.theme).toBe('dark');
 
@@ -149,9 +177,7 @@ describe('Shadow DOM overlay', () => {
     expect(onCycleTheme).toHaveBeenCalledTimes(1);
 
     renderOverlay({ ...baseState, settings: { ...DEFAULT_SETTINGS, theme: 'light' } }, callbacks);
-    const lightRoot = document
-      .getElementById(OVERLAY_HOST_ID)
-      ?.shadowRoot?.querySelector('.cvm-root') as HTMLElement | null;
+    const lightRoot = getShadowRoot()?.querySelector('.cvm-root') as HTMLElement | null;
     expect(lightRoot?.dataset.theme).toBe('light');
   });
 
@@ -214,7 +240,7 @@ describe('Shadow DOM overlay', () => {
       },
     );
 
-    const shadow = document.getElementById(OVERLAY_HOST_ID)?.shadowRoot;
+    const shadow = getShadowRoot();
     const trigger = shadow?.querySelector('button[aria-label="Active AI agent"]') as
       | HTMLButtonElement
       | null;
@@ -295,7 +321,7 @@ describe('Shadow DOM overlay', () => {
       },
     );
 
-    const shadow = document.getElementById(OVERLAY_HOST_ID)?.shadowRoot;
+    const shadow = getShadowRoot();
     const trigger = shadow?.querySelector('button[aria-label="Active resume"]') as
       | HTMLButtonElement
       | null;
@@ -363,7 +389,7 @@ describe('Shadow DOM overlay', () => {
       onClose,
     });
 
-    const shadow = document.getElementById(OVERLAY_HOST_ID)?.shadowRoot;
+    const shadow = getShadowRoot();
     const closeBtn = shadow?.querySelector('button[aria-label="Close CVMatch"]') as
       | HTMLButtonElement
       | null;
@@ -399,10 +425,150 @@ describe('Shadow DOM overlay', () => {
       onRunAIAnalysis: vi.fn(),
       onOpenSettings: vi.fn(),
     });
-    const fallbackClose = document
-      .getElementById(OVERLAY_HOST_ID)
-      ?.shadowRoot?.querySelector('button[aria-label="Close CVMatch"]') as HTMLButtonElement | null;
+    const fallbackClose = getShadowRoot()?.querySelector(
+      'button[aria-label="Close CVMatch"]',
+    ) as HTMLButtonElement | null;
     fallbackClose?.click();
     expect(document.getElementById(OVERLAY_HOST_ID)).toBeNull();
+  });
+
+  it('uses closed Shadow DOM and ignores synthetic untrusted events when enforced', () => {
+    setEnforceTrustedEventsForTesting(true);
+    const callbacks = {
+      onToggleHighlights: vi.fn(),
+      onRunAIAnalysis: vi.fn(),
+      onOpenSettings: vi.fn(),
+      onClose: vi.fn(),
+      onCycleTheme: vi.fn(),
+      onSelectAgent: vi.fn(),
+      onSelectResume: vi.fn(),
+    };
+
+    renderOverlay(
+      {
+        job: {
+          url: 'https://www.linkedin.com/jobs/view/99',
+          title: 'Security Engineer',
+          company: 'Acme',
+          description: 'TypeScript, React',
+          source: 'linkedin',
+          extractedAt: 1000,
+        },
+        match: {
+          score: 50,
+          matchedSkills: [],
+          missingSkills: [],
+          totalJobSkills: 2,
+          spans: [],
+          analyzedAt: 1000,
+        },
+        resume: {
+          rawText: 'TypeScript',
+          skills: ['TypeScript'],
+          customSkills: [],
+          updatedAt: 1000,
+        },
+        resumes: [
+          {
+            id: 'cv-1',
+            name: 'CV 1',
+            rawText: 'TypeScript',
+            skills: ['TypeScript'],
+            customSkills: [],
+            updatedAt: 100,
+          },
+          {
+            id: 'cv-2',
+            name: 'CV 2',
+            rawText: 'React',
+            skills: ['React'],
+            customSkills: [],
+            updatedAt: 200,
+          },
+        ],
+        activeResumeId: 'cv-1',
+        settings: {
+          ...DEFAULT_SETTINGS,
+          activeAgentId: 'a1',
+          aiAgents: [
+            {
+              id: 'a1',
+              name: 'Agent 1',
+              provider: 'gemini',
+              model: 'gemini-4-hydrogen',
+              apiKey: '',
+              updatedAt: 100,
+            },
+            {
+              id: 'a2',
+              name: 'Agent 2',
+              provider: 'openai',
+              model: 'gpt-6.2-sol',
+              apiKey: '',
+              updatedAt: 200,
+            },
+          ],
+        },
+        highlightsActive: true,
+      },
+      callbacks,
+    );
+
+    const host = document.getElementById(OVERLAY_HOST_ID);
+    expect(host).not.toBeNull();
+    expect(host?.shadowRoot).toBeNull();
+
+    const shadow = getShadowRoot();
+    expect(shadow).not.toBeNull();
+
+    const root = shadow?.querySelector('.cvm-root') as HTMLElement | null;
+    root?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
+    const themeBtn = shadow?.querySelector('button[aria-label="Switch color theme"]') as
+      | HTMLButtonElement
+      | null;
+    themeBtn?.click();
+
+    const closeBtn = shadow?.querySelector('button[aria-label="Close CVMatch"]') as
+      | HTMLButtonElement
+      | null;
+    closeBtn?.click();
+
+    const toggle = shadow?.querySelector('input[aria-label="Toggle inline keyword highlights"]') as
+      | HTMLInputElement
+      | null;
+    expect(toggle).not.toBeNull();
+    if (toggle) {
+      toggle.checked = false;
+      toggle.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    const resumeTrigger = shadow?.querySelector('button[aria-label="Active resume"]') as
+      | HTMLButtonElement
+      | null;
+    resumeTrigger?.click();
+    resumeTrigger?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(shadow?.querySelector('[role="listbox"][aria-label="Active resume"]')).toBeNull();
+
+    const agentTrigger = shadow?.querySelector('button[aria-label="Active AI agent"]') as
+      | HTMLButtonElement
+      | null;
+    agentTrigger?.click();
+    agentTrigger?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(shadow?.querySelector('[role="listbox"][aria-label="Active AI agent"]')).toBeNull();
+
+    const aiBtn = Array.from(shadow?.querySelectorAll<HTMLButtonElement>('button') ?? []).find(
+      (btn) => btn.textContent?.includes('AI Deep Check'),
+    );
+    expect(aiBtn).toBeDefined();
+    aiBtn?.click();
+
+    expect(callbacks.onClose).not.toHaveBeenCalled();
+    expect(callbacks.onCycleTheme).not.toHaveBeenCalled();
+    expect(callbacks.onToggleHighlights).not.toHaveBeenCalled();
+    expect(callbacks.onSelectResume).not.toHaveBeenCalled();
+    expect(callbacks.onSelectAgent).not.toHaveBeenCalled();
+    expect(callbacks.onRunAIAnalysis).not.toHaveBeenCalled();
+    expect(document.getElementById(OVERLAY_HOST_ID)).not.toBeNull();
   });
 });

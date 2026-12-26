@@ -1,5 +1,5 @@
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, extname, join, resolve, sep } from 'node:path';
 import { build } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -46,9 +46,17 @@ function createBaseManifest() {
       'https://generativelanguage.googleapis.com/*',
       'https://api.openai.com/*',
     ],
+    content_security_policy: {
+      extension_pages:
+        "default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; worker-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' https://generativelanguage.googleapis.com https://api.openai.com;",
+    },
     content_scripts: [
       {
         matches: ['https://*.linkedin.com/*'],
+        exclude_matches: [
+          'https://*.linkedin.com/uas/*',
+          'https://*.linkedin.com/checkpoint/*',
+        ],
         js: ['content.js'],
         run_at: 'document_idle',
       },
@@ -66,11 +74,19 @@ function collectRuntimeDependencies(rootDir) {
   const queue = Object.keys(rootPkg.dependencies ?? {});
   const visited = new Map();
 
+  const nodeModulesDir = resolve(rootDir, 'node_modules');
+
   while (queue.length > 0) {
     const name = queue.shift();
-    if (!name || visited.has(name)) continue;
+    if (typeof name !== 'string' || name.length === 0 || name.includes('..') || name.includes('\0')) {
+      throw new Error(`Invalid runtime dependency name: ${JSON.stringify(name)}`);
+    }
+    if (visited.has(name)) continue;
 
-    const depDir = resolve(rootDir, 'node_modules', ...name.split('/'));
+    const depDir = resolve(nodeModulesDir, ...name.split('/'));
+    if (!depDir.startsWith(nodeModulesDir + sep)) {
+      throw new Error(`Runtime dependency "${name}" resolves outside node_modules: ${depDir}`);
+    }
     const depPkgPath = join(depDir, 'package.json');
     if (!existsSync(depPkgPath)) {
       throw new Error(`Missing package.json for runtime dependency "${name}" at ${depPkgPath}`);
@@ -137,6 +153,7 @@ async function runBuild() {
     build: {
       outDir: DIST_CHROME,
       emptyOutDir: false,
+      sourcemap: false,
       rollupOptions: {
         input: {
           popup: resolve(ROOT, 'popup.html'),
@@ -156,6 +173,7 @@ async function runBuild() {
     build: {
       outDir: DIST_CHROME,
       emptyOutDir: false,
+      sourcemap: false,
       lib: {
         entry: resolve(ROOT, 'src/content/index.ts'),
         name: 'CVMatchContent',
@@ -180,6 +198,7 @@ async function runBuild() {
     build: {
       outDir: DIST_CHROME,
       emptyOutDir: false,
+      sourcemap: false,
       lib: {
         entry: resolve(ROOT, 'src/background/index.ts'),
         name: 'CVMatchBackground',
@@ -206,7 +225,19 @@ async function runBuild() {
 
   const iconsSrc = resolve(ROOT, 'public/icons');
   if (existsSync(iconsSrc)) {
-    cpSync(iconsSrc, join(DIST_CHROME, 'icons'), { recursive: true });
+    const resolvedIconsSrc = resolve(iconsSrc);
+    cpSync(iconsSrc, join(DIST_CHROME, 'icons'), {
+      recursive: true,
+      filter: (src) => {
+        if (resolve(src) === resolvedIconsSrc) return true;
+        const entryName = basename(src);
+        if (entryName.startsWith('.')) return false;
+        const stat = lstatSync(src);
+        if (!stat.isFile()) return false;
+        const ext = extname(entryName).toLowerCase();
+        return ext === '.png' || ext === '.svg';
+      },
+    });
   }
 
   const rootLicenseSrc = resolve(ROOT, 'LICENSE');

@@ -63,4 +63,48 @@ describe('DOM highlighter', () => {
     expect(count).toBe(3);
     expect(markedTexts).toEqual(['C', 'R', 'Go']);
   });
+
+  it('does not leak CV skill status or canonical name into light-DOM title attributes', () => {
+    const container = document.createElement('div');
+    container.innerHTML = '<p>Experience with TS and Docker required.</p>';
+    document.body.appendChild(container);
+
+    const match = analyzeJobMatch(container.textContent ?? '', makeResume(['TypeScript']));
+    const count = applyHighlights(container, match);
+    expect(count).toBe(2);
+
+    const marks = Array.from(container.querySelectorAll('mark[data-cvmatch-mark="true"]'));
+    expect(marks).toHaveLength(2);
+    for (const mark of marks) {
+      expect(mark.hasAttribute('title')).toBe(false);
+      expect(mark.getAttribute('title')).toBeNull();
+    }
+  });
+
+  it('enforces MAX_MARKS and skips containers inside skipped ancestors', () => {
+    const skipped = document.createElement('textarea');
+    skipped.textContent = 'React TypeScript';
+    document.body.appendChild(skipped);
+
+    const match = analyzeJobMatch('React TypeScript', makeResume(['React']));
+    expect(applyHighlights(skipped, match)).toBe(0);
+
+    const overlayChild = document.createElement('div');
+    const overlayHost = document.createElement('div');
+    overlayHost.id = 'cvmatch-overlay-host';
+    overlayChild.textContent = 'React TypeScript';
+    overlayHost.appendChild(overlayChild);
+    document.body.appendChild(overlayHost);
+    expect(applyHighlights(overlayChild, match)).toBe(0);
+
+    const container = document.createElement('div');
+    const p = document.createElement('p');
+    p.textContent = new Array(800).fill('React').join(' ');
+    container.appendChild(p);
+    document.body.appendChild(container);
+
+    const count = applyHighlights(container, match);
+    expect(count).toBe(600);
+    expect(container.querySelectorAll('mark[data-cvmatch-mark="true"]')).toHaveLength(600);
+  });
 });

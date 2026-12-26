@@ -109,11 +109,23 @@ function createAgentId(): string {
   return `agent-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
+const MAX_RESUME_FILE_NAME_CHARS = 160;
+const MAX_RESUME_RAW_TEXT_CHARS = 200_000;
+const MAX_CUSTOM_SKILLS = 200;
+const MAX_CUSTOM_SKILL_CHARS = 64;
+const MAX_PROFILE_NAME_CHARS = 120;
+const UNSAFE_FILE_NAME_CHARS_RE = /[\u0000-\u001F\u007F\u202A-\u202E\u2066-\u2069]/g;
+
+function sanitizeFileName(rawName: string): string {
+  const cleaned = rawName.replace(UNSAFE_FILE_NAME_CHARS_RE, '').trim();
+  return cleaned.slice(0, MAX_RESUME_FILE_NAME_CHARS) || 'resume.pdf';
+}
+
 function maskApiKey(apiKey: string): string {
   const trimmed = apiKey.trim();
   if (!trimmed) return 'No API key';
-  if (trimmed.length <= 8) return '••••••••';
-  return `${trimmed.slice(0, 4)}••••${trimmed.slice(-4)}`;
+  if (trimmed.length <= 12) return '••••••••';
+  return `••••••••${trimmed.slice(-4)}`;
 }
 
 function createEmptyResumeDraft(): ResumeDraft {
@@ -303,6 +315,9 @@ export default function App() {
 
   useEffect(() => {
     updateHeaderNavVisible(true);
+    setConfirmDeleteResumeId(null);
+    setConfirmDeleteAgentId(null);
+    setConfirmClearResume(false);
   }, [activeTab, updateHeaderNavVisible]);
 
   const showSavedToast = useCallback((message: string) => {
@@ -545,8 +560,9 @@ export default function App() {
     setExtractNotice(null);
 
     try {
+      const safeFileName = sanitizeFileName(file.name);
       const text = await extractTextFromPdf(file);
-      const trimmed = text.trim();
+      const trimmed = text.trim().slice(0, MAX_RESUME_RAW_TEXT_CHARS);
       if (!trimmed) {
         throw new Error(
           'No selectable text was found in this PDF. Try pasting your resume text below instead.',
@@ -555,14 +571,16 @@ export default function App() {
       const extracted = extractSkillsFromText(trimmed);
       setResumeDraft((prev) => ({
         ...prev,
-        name: prev.name.trim() ? prev.name : deriveDefaultResumeName({ fileName: file.name }),
+        name: prev.name.trim()
+          ? prev.name.slice(0, MAX_PROFILE_NAME_CHARS)
+          : deriveDefaultResumeName({ fileName: safeFileName }).slice(0, MAX_PROFILE_NAME_CHARS),
         rawText: trimmed,
-        fileName: file.name,
+        fileName: safeFileName,
         skills: extracted,
       }));
       setResumeSaveError(null);
       setExtractNotice(
-        `Parsed "${file.name}" and extracted ${extracted.length} skill${
+        `Parsed "${safeFileName}" and extracted ${extracted.length} skill${
           extracted.length === 1 ? '' : 's'
         }. Click "Save Resume" in the floating bar below to apply.`,
       );
@@ -608,7 +626,7 @@ export default function App() {
   const handleRawTextChange = (value: string) => {
     setResumeDraft((prev) => ({
       ...prev,
-      rawText: value,
+      rawText: value.slice(0, MAX_RESUME_RAW_TEXT_CHARS),
     }));
     setResumeSaveError(null);
   };
@@ -646,11 +664,16 @@ export default function App() {
       const nextCustom = [...prev.customSkills];
 
       for (const entry of rawEntries) {
-        const canonical = normalizeSkillName(entry);
-        const resolvedName = canonical ? canonical.name : entry;
+        const clipped = entry.slice(0, MAX_CUSTOM_SKILL_CHARS).trim();
+        if (!clipped) continue;
+        const canonical = normalizeSkillName(clipped);
+        const resolvedName = (canonical ? canonical.name : clipped).slice(0, MAX_CUSTOM_SKILL_CHARS);
         const lower = resolvedName.toLowerCase();
 
         if (existingLower.has(lower)) {
+          continue;
+        }
+        if (!canonical && nextCustom.length >= MAX_CUSTOM_SKILLS) {
           continue;
         }
         existingLower.add(lower);
@@ -727,17 +750,20 @@ export default function App() {
 
       const isEditing = Boolean(resumeDraft.id);
       const targetId = resumeDraft.id ?? createResumeId();
-      const resolvedName =
+      const resolvedName = (
         resumeDraft.name.trim() ||
-        deriveDefaultResumeName({ fileName: resumeDraft.fileName }, resumes.length + 1);
+        deriveDefaultResumeName({ fileName: resumeDraft.fileName }, resumes.length + 1)
+      ).slice(0, MAX_PROFILE_NAME_CHARS);
 
       const savedProfile: SavedResumeProfile = {
         id: targetId,
         name: resolvedName,
-        rawText: resumeDraft.rawText,
-        fileName: resumeDraft.fileName,
+        rawText: resumeDraft.rawText.slice(0, MAX_RESUME_RAW_TEXT_CHARS),
+        fileName: resumeDraft.fileName ? sanitizeFileName(resumeDraft.fileName) : undefined,
         skills: nextSkills,
-        customSkills: resumeDraft.customSkills,
+        customSkills: resumeDraft.customSkills
+          .slice(0, MAX_CUSTOM_SKILLS)
+          .map((skill) => skill.slice(0, MAX_CUSTOM_SKILL_CHARS)),
         updatedAt: Date.now(),
       };
 
@@ -868,9 +894,13 @@ export default function App() {
     key: K,
     value: AgentDraft[K],
   ) => {
+    const nextValue =
+      key === 'name' && typeof value === 'string'
+        ? (value.slice(0, MAX_PROFILE_NAME_CHARS) as AgentDraft[K])
+        : value;
     setAgentDraft((prev) => ({
       ...prev,
-      [key]: value,
+      [key]: nextValue,
     }));
     setAgentFormError(null);
     if (key === 'model' || key === 'apiKey') {
@@ -961,9 +991,10 @@ export default function App() {
     }
 
     const resolvedModel = agentDraft.model.trim() || DEFAULT_MODEL_FOR_PROVIDER[agentDraft.provider];
-    const resolvedName =
+    const resolvedName = (
       agentDraft.name.trim() ||
-      `${agentDraft.provider === 'gemini' ? 'Gemini' : 'OpenAI'} (${resolvedModel})`;
+      `${agentDraft.provider === 'gemini' ? 'Gemini' : 'OpenAI'} (${resolvedModel})`
+    ).slice(0, MAX_PROFILE_NAME_CHARS);
 
     const existingAgent = agentDraft.id
       ? settings.aiAgents.find((item) => item.id === agentDraft.id) ?? null
@@ -1052,6 +1083,7 @@ export default function App() {
       setEditorMode('closed');
       setAgentDraft(emptyDraft);
       setAgentBaselineDraft(cloneAgentDraft(emptyDraft));
+      setShowApiKey(false);
       setTestResult(null);
       showSavedToast(`Agent "${savedAgent.name}" saved`);
     } catch (err) {
@@ -1065,7 +1097,10 @@ export default function App() {
     setSavingSettings(true);
     setSettingsError(null);
     try {
-      await sendRuntimeMessage({ type: 'SAVE_SETTINGS', settings });
+      await sendRuntimeMessage({
+        type: 'SAVE_HIGHLIGHT_SETTINGS',
+        highlight: settings.highlight,
+      });
       setSavedHighlightSettings(cloneHighlightSettings(settings.highlight));
       showSavedToast('Settings saved');
     } catch (err) {
@@ -1468,7 +1503,10 @@ export default function App() {
                           type="text"
                           value={resumeDraft.name}
                           onChange={(e) => {
-                            setResumeDraft((prev) => ({ ...prev, name: e.target.value }));
+                            setResumeDraft((prev) => ({
+                              ...prev,
+                              name: e.target.value.slice(0, MAX_PROFILE_NAME_CHARS),
+                            }));
                             setResumeSaveError(null);
                           }}
                           placeholder="e.g. Frontend React CV, Backend Node.js, GenAI Engineer"
@@ -2131,6 +2169,10 @@ export default function App() {
                               value={agentDraft.apiKey}
                               onChange={(e) => updateAgentDraftField('apiKey', e.target.value)}
                               autoComplete="off"
+                              autoCapitalize="none"
+                              autoCorrect="off"
+                              data-lpignore="true"
+                              data-1p-ignore="true"
                               spellCheck={false}
                               placeholder={
                                 agentDraft.provider === 'gemini' ? 'AIza...' : 'sk-...'

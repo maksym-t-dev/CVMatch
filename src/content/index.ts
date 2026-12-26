@@ -1,5 +1,7 @@
 import { analyzeJobMatch } from '../core/matcher';
 import type {
+  ContentInboundMessage,
+  GetStatePayload,
   RuntimeResponse,
   RunAIAnalysisPayload,
   ScanFailureReason,
@@ -7,11 +9,7 @@ import type {
 import {
   DEFAULT_RESUME,
   DEFAULT_SETTINGS,
-  STORAGE_KEYS,
   getAllResumeSkills,
-  loadPublicSettings,
-  loadResume,
-  loadResumeLibrary,
 } from '../shared/storage';
 import { resolveTheme } from '../shared/theme';
 import type {
@@ -38,10 +36,6 @@ import {
   type OverlayCallbacks,
 } from './overlay';
 
-type ContentInboundMessage =
-  | { type: 'SCAN_NOW' }
-  | { type: 'SET_HIGHLIGHTS'; enabled: boolean };
-
 interface ContentState {
   resume: ResumeProfile;
   resumes: SavedResumeProfile[];
@@ -63,6 +57,9 @@ interface ContentState {
 
 const DEBOUNCE_MS = 350;
 const URL_POLL_MS = 600;
+const REHIGHLIGHT_WINDOW_MS = 10_000;
+const MAX_REHIGHLIGHTS_PER_WINDOW = 3;
+const MAX_MUTATION_NODES_CHECK = 50;
 
 const state: ContentState = {
   resume: { ...DEFAULT_RESUME },
@@ -90,11 +87,26 @@ const state: ContentState = {
 };
 
 let debounceTimer: number | null = null;
+let urlPollIntervalId: number | null = null;
 let domObserver: MutationObserver | null = null;
 let analysisSeq = 0;
+let rehighlightTracker: { sig: string; count: number; windowStart: number } = {
+  sig: '',
+  count: 0,
+  windowStart: 0,
+};
+
+function fnv1aHash(value: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < value.length; i += 1) {
+    hash ^= value.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16);
+}
 
 function buildJobSignature(job: JobContext): string {
-  return `${job.url}|${job.title}|${job.company}|${job.description.length}|${job.description.slice(0, 160)}`;
+  return `${job.url}|${job.title}|${job.company}|${job.description.length}|${fnv1aHash(job.description)}`;
 }
 
 function getJobDismissKey(job: JobContext): string {
@@ -341,15 +353,27 @@ async function analyzeCurrentPage(
   const { force = false, forceRecompute = false } = options;
   const seq = ++analysisSeq;
 
-  const [resume, library, settings] = await Promise.all([
-    loadResume().catch(() => state.resume),
-    loadResumeLibrary().catch(() => ({ resumes: state.resumes, activeResumeId: state.activeResumeId })),
-    loadPublicSettings().catch(() => state.settings),
-  ]);
+  const stateResponse = await sendRuntimeMessage<GetStatePayload>({ type: 'GET_STATE' });
 
   if (seq !== analysisSeq) {
     return { found: false };
   }
+
+  const resume =
+    stateResponse && stateResponse.ok && stateResponse.data
+      ? stateResponse.data.resume
+      : state.resume;
+  const library =
+    stateResponse && stateResponse.ok && stateResponse.data
+      ? {
+          resumes: stateResponse.data.resumes,
+          activeResumeId: stateResponse.data.activeResumeId,
+        }
+      : { resumes: state.resumes, activeResumeId: state.activeResumeId };
+  const settings =
+    stateResponse && stateResponse.ok && stateResponse.data
+      ? stateResponse.data.settings
+      : state.settings;
 
   state.resume = resume;
   state.resumes = library.resumes;
@@ -417,7 +441,17 @@ async function analyzeCurrentPage(
       extracted.container.querySelector('mark[data-cvmatch-mark="true"]') === null;
 
     if (missingDomMarks) {
-      syncHighlights(extracted.container, state.match);
+      const now = Date.now();
+      if (
+        rehighlightTracker.sig !== state.lastJobSignature ||
+        now - rehighlightTracker.windowStart > REHIGHLIGHT_WINDOW_MS
+      ) {
+        rehighlightTracker = { sig: state.lastJobSignature, count: 0, windowStart: now };
+      }
+      if (rehighlightTracker.count < MAX_REHIGHLIGHTS_PER_WINDOW) {
+        rehighlightTracker.count += 1;
+        syncHighlights(extracted.container, state.match);
+      }
     }
 
     syncOverlay(force);
@@ -506,8 +540,30 @@ function isExtensionMutation(records: MutationRecord[]): boolean {
       continue;
     }
 
-    const touchedNodes = [...Array.from(record.addedNodes), ...Array.from(record.removedNodes)];
-    if (touchedNodes.length > 0 && touchedNodes.every(isExtensionNode)) {
+    const added = record.addedNodes;
+    const removed = record.removedNodes;
+    const totalTouched = added.length + removed.length;
+    if (totalTouched === 0 || totalTouched > MAX_MUTATION_NODES_CHECK) {
+      return false;
+    }
+
+    let allExtension = true;
+    for (let i = 0; i < added.length; i += 1) {
+      if (!isExtensionNode(added[i])) {
+        allExtension = false;
+        break;
+      }
+    }
+    if (allExtension) {
+      for (let i = 0; i < removed.length; i += 1) {
+        if (!isExtensionNode(removed[i])) {
+          allExtension = false;
+          break;
+        }
+      }
+    }
+
+    if (allExtension) {
       continue;
     }
 
@@ -548,16 +604,25 @@ function setupLinkedInObservers(): void {
   };
 
   window.addEventListener('popstate', handleUrlChange);
-  window.setInterval(handleUrlChange, URL_POLL_MS);
+  urlPollIntervalId = window.setInterval(handleUrlChange, URL_POLL_MS);
+  window.addEventListener('pagehide', () => {
+    if (urlPollIntervalId !== null) {
+      window.clearInterval(urlPollIntervalId);
+      urlPollIntervalId = null;
+    }
+  });
 }
 
 function setupMessageListeners(): void {
   chrome.runtime.onMessage.addListener(
     (
       message: ContentInboundMessage,
-      _sender: chrome.runtime.MessageSender,
+      sender: chrome.runtime.MessageSender,
       sendResponse: (response: RuntimeResponse) => void,
     ) => {
+      if (sender.id !== chrome.runtime.id || sender.tab) {
+        return false;
+      }
       if (!message || typeof message !== 'object' || !('type' in message)) {
         return false;
       }
@@ -586,6 +651,10 @@ function setupMessageListeners(): void {
         }
 
         case 'SET_HIGHLIGHTS': {
+          if (typeof message.enabled !== 'boolean') {
+            sendResponse({ ok: false, error: 'Invalid enabled flag.' });
+            return false;
+          }
           state.settings = {
             ...state.settings,
             highlight: {
@@ -603,49 +672,26 @@ function setupMessageListeners(): void {
           return false;
         }
 
+        case 'STATE_UPDATED': {
+          if (message.resumeChanged) {
+            state.aiAnalysis = null;
+            state.aiError = null;
+          }
+          if (state.job || state.manualScanActive || isLinkedInJobPage()) {
+            void analyzeCurrentPage({
+              force: state.manualScanActive,
+              forceRecompute: true,
+            });
+          }
+          sendResponse({ ok: true, data: null });
+          return false;
+        }
+
         default:
           return false;
       }
     },
   );
-
-  chrome.storage.onChanged.addListener((changes, areaName) => {
-    if (areaName !== 'local') return;
-    const resumeChanged =
-      STORAGE_KEYS.RESUME in changes || STORAGE_KEYS.RESUME_LIBRARY in changes;
-    const settingsChanged = STORAGE_KEYS.SETTINGS in changes;
-
-    if (!resumeChanged && !settingsChanged) {
-      return;
-    }
-
-    if (!resumeChanged && settingsChanged) {
-      const nextSettings = changes[STORAGE_KEYS.SETTINGS]?.newValue as ExtensionSettings | undefined;
-      if (
-        nextSettings &&
-        nextSettings.theme === state.settings.theme &&
-        nextSettings.activeAgentId === state.settings.activeAgentId &&
-        (nextSettings.aiAgents?.length ?? 0) === state.settings.aiAgents.length &&
-        nextSettings.highlight?.enabled === state.settings.highlight.enabled &&
-        nextSettings.highlight?.autoAnalyzeLinkedIn === state.settings.highlight.autoAnalyzeLinkedIn &&
-        nextSettings.highlight?.showFloatingWidget === state.settings.highlight.showFloatingWidget
-      ) {
-        return;
-      }
-    }
-
-    if (resumeChanged) {
-      state.aiAnalysis = null;
-      state.aiError = null;
-    }
-
-    if (state.job || state.manualScanActive || isLinkedInJobPage()) {
-      void analyzeCurrentPage({
-        force: state.manualScanActive,
-        forceRecompute: true,
-      });
-    }
-  });
 }
 
 function init(): void {

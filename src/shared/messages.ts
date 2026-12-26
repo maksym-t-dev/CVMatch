@@ -2,6 +2,7 @@ import type {
   AIAnalysisResult,
   AISettings,
   ExtensionSettings,
+  HighlightSettings,
   JobContext,
   MatchAnalysisResult,
   ResumeProfile,
@@ -16,6 +17,7 @@ export type RuntimeRequest =
   | { type: 'SAVE_RESUME_LIBRARY'; resumes: SavedResumeProfile[]; activeResumeId: string | null }
   | { type: 'SELECT_RESUME'; resumeId: string }
   | { type: 'SAVE_SETTINGS'; settings: ExtensionSettings }
+  | { type: 'SAVE_HIGHLIGHT_SETTINGS'; highlight: HighlightSettings }
   | { type: 'SELECT_AI_AGENT'; agentId: string | null }
   | { type: 'SAVE_THEME'; theme: ThemeMode }
   | { type: 'JOB_DETECTED'; job: JobContext; match: MatchAnalysisResult }
@@ -25,6 +27,11 @@ export type RuntimeRequest =
   | { type: 'RUN_AI_ANALYSIS'; job: JobContext; match: MatchAnalysisResult; tabId?: number }
   | { type: 'TEST_AI_CONNECTION'; settings: ExtensionSettings['ai'] }
   | { type: 'OPEN_OPTIONS' };
+
+export type ContentInboundMessage =
+  | { type: 'SCAN_NOW' }
+  | { type: 'SET_HIGHLIGHTS'; enabled: boolean }
+  | { type: 'STATE_UPDATED'; resumeChanged?: boolean };
 
 export type RuntimeResponse<T = unknown> =
   | { ok: true; data: T }

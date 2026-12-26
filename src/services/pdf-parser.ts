@@ -5,6 +5,41 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.getURL) {
 }
 
 const MAX_PDF_BYTES = 25 * 1024 * 1024;
+export const MAX_PDF_PAGES = 50;
+export const MAX_EXTRACTED_CHARS = 250_000;
+export const MAX_PAGE_TEXT_ITEMS = 50_000;
+
+const PDF_MAGIC_BYTES = [0x25, 0x50, 0x44, 0x46, 0x2d] as const; // "%PDF-"
+const PDF_HEADER_SCAN_BYTES = 1024;
+
+function hasPdfMagicSignature(bytes: Uint8Array): boolean {
+  const scanLen = Math.min(bytes.byteLength, PDF_HEADER_SCAN_BYTES);
+  const limit = scanLen - PDF_MAGIC_BYTES.length;
+  for (let i = 0; i <= limit; i += 1) {
+    let matched = true;
+    for (let j = 0; j < PDF_MAGIC_BYTES.length; j += 1) {
+      if (bytes[i + j] !== PDF_MAGIC_BYTES[j]) {
+        matched = false;
+        break;
+      }
+    }
+    if (matched) {
+      return true;
+    }
+  }
+  return false;
+}
+
+async function readHeaderBytes(file: File): Promise<Uint8Array> {
+  if (typeof file.slice === 'function') {
+    const headerBlob = file.slice(0, PDF_HEADER_SCAN_BYTES);
+    if (typeof headerBlob.arrayBuffer === 'function') {
+      return new Uint8Array(await headerBlob.arrayBuffer());
+    }
+  }
+  const fullBuffer = await file.arrayBuffer();
+  return new Uint8Array(fullBuffer, 0, Math.min(fullBuffer.byteLength, PDF_HEADER_SCAN_BYTES));
+}
 
 interface PdfTextItemLike {
   str: string;
@@ -52,7 +87,9 @@ export function joinPageItems(items: unknown[]): string {
   let lastEndX: number | null = null;
   let pendingEOL = false;
 
-  for (const rawItem of items) {
+  const itemLimit = Math.min(items.length, MAX_PAGE_TEXT_ITEMS);
+  for (let i = 0; i < itemLimit; i += 1) {
+    const rawItem = items[i];
     if (!isPdfTextItem(rawItem)) {
       continue;
     }
@@ -131,7 +168,10 @@ function toUserFriendlyPdfError(err: unknown): Error {
     if (
       msg.includes('No selectable text found') ||
       msg.includes('Please upload a valid PDF') ||
-      msg.includes('PDF file is')
+      msg.includes('PDF file is') ||
+      msg.includes('PDF has too many pages') ||
+      msg.includes('PDF contains too much text') ||
+      msg.includes('Could not parse this PDF')
     ) {
       return err;
     }
@@ -153,7 +193,9 @@ function toUserFriendlyPdfError(err: unknown): Error {
       );
     }
 
-    return new Error(`Failed to extract text from PDF: ${msg}`);
+    return new Error(
+      'Failed to extract text from PDF. Please try another file or paste your CV text manually.',
+    );
   }
 
   return new Error('Failed to extract text from PDF due to an unexpected error.');
@@ -168,6 +210,13 @@ export async function extractTextFromPdf(file: File): Promise<string> {
   let loadingTask: pdfjsLib.PDFDocumentLoadingTask | null = null;
   let pdf: pdfjsLib.PDFDocumentProxy | null = null;
   try {
+    const headerBytes = await readHeaderBytes(file);
+    if (!hasPdfMagicSignature(headerBytes)) {
+      throw new Error(
+        'Could not parse this PDF file. It appears to be corrupted or is not a valid PDF document.',
+      );
+    }
+
     const buffer = await file.arrayBuffer();
     const data = new Uint8Array(buffer);
     loadingTask = pdfjsLib.getDocument({
@@ -175,15 +224,33 @@ export async function extractTextFromPdf(file: File): Promise<string> {
       isEvalSupported: false,
       disableFontFace: true,
       useWorkerFetch: false,
+      disableAutoFetch: true,
+      enableXfa: false,
+      disableRange: true,
+      disableStream: true,
     });
     pdf = await loadingTask.promise;
 
+    if (pdf.numPages > MAX_PDF_PAGES) {
+      throw new Error(
+        `PDF has too many pages (maximum supported is ${MAX_PDF_PAGES} pages). Please upload a shorter resume PDF.`,
+      );
+    }
+
+    let totalChars = 0;
     const pageTexts: string[] = [];
     for (let pageNum = 1; pageNum <= pdf.numPages; pageNum += 1) {
       const page = await pdf.getPage(pageNum);
       try {
         const textContent = await page.getTextContent();
-        pageTexts.push(joinPageItems(textContent.items));
+        const pageText = joinPageItems(textContent.items);
+        totalChars += pageText.length;
+        if (totalChars > MAX_EXTRACTED_CHARS) {
+          throw new Error(
+            'PDF contains too much text to process safely. Please upload a shorter resume PDF.',
+          );
+        }
+        pageTexts.push(pageText);
       } finally {
         page.cleanup();
       }

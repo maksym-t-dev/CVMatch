@@ -49,6 +49,8 @@ export interface AISettings {
   provider: AIProvider;
   apiKey: string;
   model: string;
+  /** True when a non-empty API key is stored locally (used to mask keys for Popup UI). */
+  hasApiKey?: boolean;
 }
 
 export interface AIAgentProfile {
@@ -139,4 +141,6 @@ export interface TabAnalysisState {
   match: MatchAnalysisResult;
   aiAnalysis?: AIAnalysisResult;
   resumeUpdatedAt?: number;
+  /** Background-stamped persistence timestamp (ms) used for tamper-resistant cache eviction. */
+  storedAt?: number;
 }

@@ -54,6 +54,18 @@ interface OverlayInternalState {
 }
 
 let internalState: OverlayInternalState | null = null;
+let enforceTrustedEvents = true;
+
+/**
+ * Test-only hook to allow synthetic untrusted DOM events in unit tests.
+ */
+export function setEnforceTrustedEventsForTesting(enforce: boolean): void {
+  enforceTrustedEvents = enforce;
+}
+
+function isTrustedUserEvent(event: Event): boolean {
+  return !enforceTrustedEvents || event.isTrusted;
+}
 
 const OVERLAY_STYLES = `
 :host {
@@ -916,7 +928,10 @@ function createSkillPills(
       showAll ? 'Show less' : `+${items.length - limit} more`
     );
     moreBtn.type = 'button';
-    moreBtn.addEventListener('click', onToggleShowAll);
+    moreBtn.addEventListener('click', (e) => {
+      if (!isTrustedUserEvent(e)) return;
+      onToggleShowAll();
+    });
     head.appendChild(moreBtn);
   }
   section.appendChild(head);
@@ -1004,7 +1019,7 @@ function attachDragBehavior(
   };
 
   const onPointerMove = (e: PointerEvent) => {
-    if (!dragging) return;
+    if (!isTrustedUserEvent(e) || !dragging) return;
     const dx = e.clientX - startX;
     const dy = e.clientY - startY;
     if (!moved && Math.hypot(dx, dy) > 4) {
@@ -1022,8 +1037,8 @@ function attachDragBehavior(
     applyHostPosition(state);
   };
 
-  const onPointerUp = () => {
-    if (!dragging) return;
+  const onPointerUp = (e: PointerEvent) => {
+    if (!isTrustedUserEvent(e) || !dragging) return;
     const shouldClick = !moved && Boolean(onClickWithoutDrag);
     detachWindowListeners();
     if (shouldClick && onClickWithoutDrag) {
@@ -1031,13 +1046,13 @@ function attachDragBehavior(
     }
   };
 
-  const onPointerCancel = () => {
-    if (!dragging) return;
+  const onPointerCancel = (e: PointerEvent) => {
+    if (!isTrustedUserEvent(e) || !dragging) return;
     detachWindowListeners();
   };
 
   handle.addEventListener('pointerdown', (e: PointerEvent) => {
-    if (e.button !== 0) return;
+    if (!isTrustedUserEvent(e) || e.button !== 0) return;
     const target = e.target as HTMLElement | null;
     if (target?.closest('button, input, label')) {
       return;
@@ -1077,13 +1092,14 @@ function ensureOverlayState(): OverlayInternalState {
   host.style.right = '20px';
   host.style.zIndex = '2147483640';
 
-  const shadow = host.attachShadow({ mode: 'open' });
+  const shadow = host.attachShadow({ mode: 'closed' });
   const style = document.createElement('style');
   style.textContent = OVERLAY_STYLES;
 
   const container = document.createElement('div');
   container.className = 'cvm-root';
   container.addEventListener('keydown', (e: KeyboardEvent) => {
+    if (!isTrustedUserEvent(e)) return;
     if (e.key !== 'Escape' || e.defaultPrevented) return;
     if (internalState?.openDropdownId) {
       const closedId = internalState.openDropdownId;
@@ -1246,12 +1262,14 @@ function createCustomDropdown(
   trigger.appendChild(chevron);
 
   trigger.addEventListener('click', (e) => {
+    if (!isTrustedUserEvent(e)) return;
     e.stopPropagation();
     state.openDropdownId = isOpen ? null : config.id;
     rerenderCurrent();
   });
 
   trigger.addEventListener('keydown', (e) => {
+    if (!isTrustedUserEvent(e)) return;
     if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !isOpen) {
       e.preventDefault();
       state.openDropdownId = config.id;
@@ -1294,6 +1312,7 @@ function createCustomDropdown(
       }
 
       optBtn.addEventListener('click', (e) => {
+        if (!isTrustedUserEvent(e)) return;
         e.stopPropagation();
         state.openDropdownId = null;
         rerenderCurrent();
@@ -1305,6 +1324,7 @@ function createCustomDropdown(
     }
 
     menu.addEventListener('keydown', (e: KeyboardEvent) => {
+      if (!isTrustedUserEvent(e)) return;
       const currentIdx = optionButtons.findIndex((btn) => btn === state.shadow.activeElement);
       if (e.key === 'ArrowDown') {
         e.preventDefault();
@@ -1327,6 +1347,7 @@ function createCustomDropdown(
     row.appendChild(menu);
 
     const onDocPointerDown = (event: PointerEvent) => {
+      if (!isTrustedUserEvent(event)) return;
       const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
       if (!path.includes(row)) {
         state.openDropdownId = null;
@@ -1368,6 +1389,7 @@ function renderCollapsedPill(
   expandBtn.setAttribute('aria-label', 'Expand CVMatch panel');
   expandBtn.appendChild(createControlIconSvg('chevron-up', 12));
   expandBtn.addEventListener('click', (e) => {
+    if (!isTrustedUserEvent(e)) return;
     e.stopPropagation();
     state.isCollapsed = false;
     rerenderCurrent();
@@ -1379,6 +1401,7 @@ function renderCollapsedPill(
   closeBtn.setAttribute('aria-label', 'Close CVMatch');
   closeBtn.appendChild(createControlIconSvg('close', 12));
   closeBtn.addEventListener('click', (e) => {
+    if (!isTrustedUserEvent(e)) return;
     e.stopPropagation();
     closeOverlay(callbacks);
   });
@@ -1564,6 +1587,7 @@ function renderExpandedCard(
     themeBtn.setAttribute('aria-label', 'Switch color theme');
     themeBtn.appendChild(createControlIconSvg(resolvedTheme === 'dark' ? 'sun' : 'moon', 14));
     themeBtn.addEventListener('click', (e) => {
+      if (!isTrustedUserEvent(e)) return;
       e.stopPropagation();
       callbacks.onCycleTheme?.();
     });
@@ -1576,6 +1600,7 @@ function renderExpandedCard(
   collapseBtn.setAttribute('aria-label', 'Minimize CVMatch');
   collapseBtn.appendChild(createControlIconSvg('minus', 14));
   collapseBtn.addEventListener('click', (e) => {
+    if (!isTrustedUserEvent(e)) return;
     e.stopPropagation();
     state.isCollapsed = true;
     state.openDropdownId = null;
@@ -1589,6 +1614,7 @@ function renderExpandedCard(
   closeBtn.setAttribute('aria-label', 'Close CVMatch');
   closeBtn.appendChild(createControlIconSvg('close', 14));
   closeBtn.addEventListener('click', (e) => {
+    if (!isTrustedUserEvent(e)) return;
     e.stopPropagation();
     closeOverlay(callbacks);
   });
@@ -1613,7 +1639,10 @@ function renderExpandedCard(
 
     const setupBtn = el('button', 'cvm-btn cvm-btn-primary', 'Open CV / Settings');
     setupBtn.type = 'button';
-    setupBtn.addEventListener('click', callbacks.onOpenSettings);
+    setupBtn.addEventListener('click', (e) => {
+      if (!isTrustedUserEvent(e)) return;
+      callbacks.onOpenSettings();
+    });
     setupBox.appendChild(setupBtn);
 
     body.appendChild(setupBox);
@@ -1676,7 +1705,8 @@ function renderExpandedCard(
   checkbox.type = 'checkbox';
   checkbox.checked = renderState.highlightsActive;
   checkbox.setAttribute('aria-label', 'Toggle inline keyword highlights');
-  checkbox.addEventListener('change', () => {
+  checkbox.addEventListener('change', (e) => {
+    if (!isTrustedUserEvent(e)) return;
     callbacks.onToggleHighlights(checkbox.checked);
   });
   switchLabel.appendChild(checkbox);
@@ -1744,11 +1774,17 @@ function renderExpandedCard(
   );
   aiBtn.type = 'button';
   aiBtn.disabled = Boolean(renderState.aiLoading || !job || !match);
-  aiBtn.addEventListener('click', callbacks.onRunAIAnalysis);
+  aiBtn.addEventListener('click', (e) => {
+    if (!isTrustedUserEvent(e)) return;
+    callbacks.onRunAIAnalysis();
+  });
 
   const settingsBtn = el('button', 'cvm-btn cvm-btn-secondary', 'Open CV / Settings');
   settingsBtn.type = 'button';
-  settingsBtn.addEventListener('click', callbacks.onOpenSettings);
+  settingsBtn.addEventListener('click', (e) => {
+    if (!isTrustedUserEvent(e)) return;
+    callbacks.onOpenSettings();
+  });
 
   actions.appendChild(aiBtn);
   actions.appendChild(settingsBtn);

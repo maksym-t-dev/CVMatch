@@ -1775,6 +1775,7 @@ const SKILL_LOOKUP_MAP: Map<string, SkillDefinition> = (() => {
  * to its SkillDefinition, or returns null if not found in the built-in taxonomy.
  */
 export function normalizeSkillName(input: string): SkillDefinition | null {
+  if (!input || input.length > 128) return null;
   const normalized = input.trim().toLowerCase().replace(/\s+/g, ' ');
   if (!normalized) return null;
   return SKILL_LOOKUP_MAP.get(normalized) ?? null;

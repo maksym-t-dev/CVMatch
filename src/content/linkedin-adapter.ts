@@ -96,6 +96,20 @@ const BLOCK_ELEMENT_TAGS = new Set([
   'UL',
 ]);
 
+const MAX_EXTRACTION_DEPTH = 64;
+const MAX_EXTRACTION_NODES = 15_000;
+const MAX_DESCRIPTION_CHARS = 50_000;
+const MAX_TITLE_CHARS = 250;
+const MAX_COMPANY_CHARS = 200;
+
+const INVISIBLE_UNICODE_RE = /[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]|\uDB40[\uDC00-\uDC7F]/g;
+const VISUALLY_HIDDEN_CLASS_RE = /\b(?:sr-only|visually-hidden|screen-reader-text)\b/i;
+const INLINE_HIDDEN_STYLE_RE =
+  /(?:display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(?:\.0+)?(?:\s*;|$)|font-size\s*:\s*0(?:px|em|rem|pt|%)?(?:\s*;|$))/i;
+const TRANSPARENT_RGBA_RE = /^rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*0(?:\.0+)?\s*\)$/i;
+const ZERO_CLIP_RE = /^rect\(\s*0(?:px)?[\s,]+0(?:px)?[\s,]+0(?:px)?[\s,]+0(?:px)?\s*\)$/i;
+const HIDDEN_CLIP_PATH_RE = /^inset\(\s*(?:50%|100%)/i;
+
 /**
  * Checks whether the given URL (defaulting to current location) is a LinkedIn jobs page.
  */
@@ -110,55 +124,120 @@ export function isLinkedInJobPage(url?: string): boolean {
     const pathname = parsed.pathname.toLowerCase();
     return pathname.startsWith('/jobs') || parsed.searchParams.has('currentJobId');
   } catch {
-    return /linkedin\.com\/jobs/i.test(targetUrl);
+    return false;
   }
 }
 
-function normalizeInlineText(text: string | null | undefined): string {
+function stripInvisibleUnicode(text: string): string {
+  return text.replace(INVISIBLE_UNICODE_RE, '');
+}
+
+function normalizeInlineText(text: string | null | undefined, maxLength?: number): string {
   if (!text) return '';
-  return text.replace(/\s+/g, ' ').trim();
+  const cleaned = stripInvisibleUnicode(text).replace(/\s+/g, ' ').trim();
+  if (maxLength !== undefined && cleaned.length > maxLength) {
+    return cleaned.slice(0, maxLength).trim();
+  }
+  return cleaned;
 }
 
 function isHiddenElement(el: Element): boolean {
   if (el.getAttribute('aria-hidden') === 'true') return true;
   if ((el as HTMLElement).hidden) return true;
-  const inlineStyle = el.getAttribute('style')?.toLowerCase() ?? '';
-  if (/display\s*:\s*none|visibility\s*:\s*hidden/.test(inlineStyle)) {
+  if (el.hasAttribute('inert')) return true;
+
+  const classAttr = el.getAttribute('class') ?? '';
+  if (classAttr && VISUALLY_HIDDEN_CLASS_RE.test(classAttr)) {
     return true;
   }
+
+  const inlineStyle = el.getAttribute('style') ?? '';
+  if (inlineStyle && INLINE_HIDDEN_STYLE_RE.test(inlineStyle)) {
+    return true;
+  }
+
+  if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+    const cs = window.getComputedStyle(el);
+    if (cs.display === 'none') return true;
+    if (cs.visibility === 'hidden' || cs.visibility === 'collapse') return true;
+    if (cs.getPropertyValue?.('content-visibility') === 'hidden') return true;
+    if (cs.opacity !== '' && parseFloat(cs.opacity) === 0) return true;
+    if (cs.fontSize !== '' && parseFloat(cs.fontSize) < 1) return true;
+    if (cs.color === 'transparent' || TRANSPARENT_RGBA_RE.test(cs.color)) return true;
+    if (ZERO_CLIP_RE.test(cs.clip) || HIDDEN_CLIP_PATH_RE.test(cs.clipPath)) return true;
+    if (
+      cs.overflow === 'hidden' &&
+      cs.width !== '' &&
+      cs.height !== '' &&
+      parseFloat(cs.width) === 0 &&
+      parseFloat(cs.height) === 0
+    ) {
+      return true;
+    }
+    if (
+      (cs.textIndent !== '' && Math.abs(parseFloat(cs.textIndent)) >= 5000) ||
+      ((cs.position === 'absolute' || cs.position === 'fixed') &&
+        ((cs.left !== '' && parseFloat(cs.left) <= -5000) ||
+          (cs.top !== '' && parseFloat(cs.top) <= -5000)))
+    ) {
+      return true;
+    }
+  }
+
   return false;
 }
 
+type WalkFrame =
+  | { kind: 'node'; node: Node; depth: number }
+  | { kind: 'newline' };
+
 function extractReadableBlockText(
   container: HTMLElement,
-  options: { skipChromeRegions: boolean },
+  options: { skipChromeRegions: boolean; maxChars?: number },
 ): string {
+  const maxChars = options.maxChars ?? MAX_DESCRIPTION_CHARS;
   const parts: string[] = [];
+  let charCount = 0;
+  let visitedNodes = 0;
 
-  function pushNewline() {
+  const pushNewline = () => {
     if (parts.length > 0 && parts[parts.length - 1] !== '\n') {
       parts.push('\n');
+      charCount += 1;
     }
-  }
+  };
 
-  function walk(node: Node): void {
+  const stack: WalkFrame[] = [{ kind: 'node', node: container, depth: 0 }];
+
+  while (stack.length > 0 && visitedNodes < MAX_EXTRACTION_NODES && charCount < maxChars) {
+    const frame = stack.pop()!;
+    if (frame.kind === 'newline') {
+      pushNewline();
+      continue;
+    }
+
+    visitedNodes += 1;
+    const { node, depth } = frame;
+
     if (node.nodeType === Node.TEXT_NODE) {
       const value = node.nodeValue;
-      if (!value) return;
-      const collapsed = value.replace(/[ \t\r\n]+/g, ' ');
-      if (!collapsed.trim()) {
-        return;
-      }
+      if (!value) continue;
+      const collapsed = stripInvisibleUnicode(value).replace(/[ \t\r\n]+/g, ' ');
+      const trimmed = collapsed.trim();
+      if (!trimmed) continue;
+
       const prev = parts[parts.length - 1];
       if (prev && prev !== '\n' && !/\s$/.test(prev) && !/^\s/.test(collapsed)) {
         parts.push(' ');
+        charCount += 1;
       }
-      parts.push(collapsed.trim());
-      return;
+      parts.push(trimmed);
+      charCount += trimmed.length;
+      continue;
     }
 
     if (node.nodeType !== Node.ELEMENT_NODE) {
-      return;
+      continue;
     }
 
     const el = node as Element;
@@ -172,36 +251,37 @@ function extractReadableBlockText(
       tag === 'TEMPLATE' ||
       isHiddenElement(el)
     ) {
-      return;
+      continue;
     }
 
     if (
       options.skipChromeRegions &&
       (tag === 'NAV' || tag === 'HEADER' || tag === 'FOOTER' || tag === 'ASIDE')
     ) {
-      return;
+      continue;
     }
 
     if (tag === 'BR' || tag === 'HR') {
       pushNewline();
-      return;
+      continue;
+    }
+
+    if (depth >= MAX_EXTRACTION_DEPTH) {
+      continue;
     }
 
     const isBlock = el !== container && BLOCK_ELEMENT_TAGS.has(tag);
     if (isBlock) {
       pushNewline();
+      stack.push({ kind: 'newline' });
     }
 
-    for (let child = el.firstChild; child; child = child.nextSibling) {
-      walk(child);
-    }
-
-    if (isBlock) {
-      pushNewline();
+    const children = el.childNodes;
+    for (let i = children.length - 1; i >= 0; i -= 1) {
+      stack.push({ kind: 'node', node: children[i], depth: depth + 1 });
     }
   }
 
-  walk(container);
   return parts.join('');
 }
 
@@ -210,46 +290,51 @@ function extractDescriptionText(
   options: { skipChromeRegions?: boolean } = {},
 ): string {
   const { skipChromeRegions = false } = options;
-  const hasOverlay = container.querySelector('#cvmatch-overlay-host') !== null;
+  const rawText = extractReadableBlockText(container, {
+    skipChromeRegions,
+    maxChars: MAX_DESCRIPTION_CHARS,
+  });
 
-  let rawText: string;
-  if (hasOverlay || skipChromeRegions) {
-    rawText = extractReadableBlockText(container, { skipChromeRegions });
-  } else {
-    const inner = container.innerText;
-    rawText =
-      typeof inner === 'string' && inner.length > 0
-        ? inner
-        : extractReadableBlockText(container, { skipChromeRegions: false });
-  }
-
-  return rawText
+  const normalized = stripInvisibleUnicode(rawText)
     .replace(/\r\n?/g, '\n')
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
+
+  return normalized.length > MAX_DESCRIPTION_CHARS
+    ? normalized.slice(0, MAX_DESCRIPTION_CHARS).trim()
+    : normalized;
 }
 
-function queryFirstNonEmpty(selectors: readonly string[]): string {
+function extractInlineElementText(el: HTMLElement, maxLength: number): string {
+  return normalizeInlineText(
+    extractReadableBlockText(el, { skipChromeRegions: false, maxChars: maxLength * 2 }),
+    maxLength,
+  );
+}
+
+function queryFirstNonEmpty(selectors: readonly string[], maxLength: number): string {
   for (const selector of selectors) {
     const elements = document.querySelectorAll<HTMLElement>(selector);
     for (const el of elements) {
       if (el.closest('#cvmatch-overlay-host')) continue;
-      const text = normalizeInlineText(el.innerText || el.textContent);
+      if (isHiddenElement(el)) continue;
+      const text = extractInlineElementText(el, maxLength);
       if (text) return text;
     }
   }
   return '';
 }
 
-function findDescriptionContainer(): HTMLElement | null {
+function findDescriptionContainer(): { container: HTMLElement; description: string } | null {
   for (const selector of DESCRIPTION_SELECTORS) {
     const candidates = document.querySelectorAll<HTMLElement>(selector);
     for (const el of candidates) {
       if (el.closest('#cvmatch-overlay-host')) continue;
-      const text = extractDescriptionText(el);
-      if (text.length > 0 && text.toLowerCase() !== 'loading...') {
-        return el;
+      if (isHiddenElement(el)) continue;
+      const description = extractDescriptionText(el);
+      if (description.length > 0 && description.toLowerCase() !== 'loading...') {
+        return { container: el, description };
       }
     }
   }
@@ -264,19 +349,16 @@ export function extractLinkedInJob(): ExtractedJobResult | null {
     return null;
   }
 
-  const container = findDescriptionContainer();
-  if (!container) {
+  const found = findDescriptionContainer();
+  if (!found) {
     return null;
   }
 
-  const description = extractDescriptionText(container);
-  if (!description) {
-    return null;
-  }
-
-  const rawTitle = queryFirstNonEmpty(TITLE_SELECTORS);
-  const title = rawTitle || normalizeInlineText(document.title.split('|')[0]) || 'LinkedIn Job';
-  const company = queryFirstNonEmpty(COMPANY_SELECTORS);
+  const { container, description } = found;
+  const rawTitle = queryFirstNonEmpty(TITLE_SELECTORS, MAX_TITLE_CHARS);
+  const title =
+    rawTitle || normalizeInlineText(document.title.split('|')[0], MAX_TITLE_CHARS) || 'LinkedIn Job';
+  const company = queryFirstNonEmpty(COMPANY_SELECTORS, MAX_COMPANY_CHARS);
 
   return {
     job: {
@@ -318,11 +400,10 @@ export function extractGenericJobFallback(): ExtractedJobResult | null {
     return null;
   }
 
-  const h1Text = normalizeInlineText(
-    document.querySelector<HTMLElement>('main h1, article h1, h1')?.textContent,
-  );
-  const title = h1Text || normalizeInlineText(document.title) || 'Current Page';
-  const company = window.location.hostname.replace(/^www\./i, '');
+  const h1El = document.querySelector<HTMLElement>('main h1, article h1, h1');
+  const h1Text = h1El && !isHiddenElement(h1El) ? extractInlineElementText(h1El, MAX_TITLE_CHARS) : '';
+  const title = h1Text || normalizeInlineText(document.title, MAX_TITLE_CHARS) || 'Current Page';
+  const company = window.location.hostname.replace(/^www\./i, '').slice(0, MAX_COMPANY_CHARS);
 
   return {
     job: {

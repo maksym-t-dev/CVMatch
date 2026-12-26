@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CVMatch — Project Deck</title>
+  <style>
+    @page {
+      size: 1280px 720px;
+      margin: 0;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+      background: #e5e7eb;
+      color: #0f172a;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .deck {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 24px;
+      padding: 24px 0;
+    }
+
+    .slide {
+      width: 1280px;
+      height: 720px;
+      background: #ffffff;
+      padding: 40px 60px 28px 60px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+      border-top: 5px solid #ea580c;
+      page-break-after: always;
+      break-after: page;
+    }
+
+    .slide:last-child {
+      page-break-after: auto;
+      break-after: auto;
+    }
+
+    @media print {
+      body {
+        background: #ffffff;
+      }
+      .deck {
+        gap: 0;
+        padding: 0;
+      }
+    }
+
+    /* Header & Footer */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 14px;
+      border-bottom: 1px solid #e2e8f0;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 15px;
+      font-weight: 700;
+      color: #0f172a;
+      letter-spacing: -0.01em;
+    }
+
+    .section-num {
+      font-size: 13px;
+      font-weight: 600;
+      color: #64748b;
+      letter-spacing: 0.02em;
+    }
+
+    .bottom-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 10px;
+      font-size: 13px;
+      color: #64748b;
+      flex-shrink: 0;
+    }
+
+    .bottom-bar strong {
+      color: #0f172a;
+      font-weight: 600;
+    }
+
+    /* Typography */
+    h1 {
+      font-size: 56px;
+      font-weight: 800;
+      line-height: 1.06;
+      letter-spacing: -0.035em;
+      color: #0f172a;
+    }
+
+    h2 {
+      font-size: 34px;
+      font-weight: 750;
+      line-height: 1.15;
+      letter-spacing: -0.025em;
+      color: #0f172a;
+    }
+
+    .lead {
+      font-size: 20px;
+      line-height: 1.5;
+      color: #475569;
+    }
+
+    .sub {
+      font-size: 16px;
+      line-height: 1.45;
+      color: #64748b;
+      margin-top: 6px;
+    }
+
+    .orange {
+      color: #ea580c;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.88em;
+      background: #f1f5f9;
+      color: #0f172a;
+      border: 1px solid #e2e8f0;
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    /* Content areas */
+    .content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 24px 0;
+    }
+
+    .split-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 32px;
+      flex: 1;
+      min-height: 0;
+      align-items: stretch;
+      padding: 18px 0 18px 0;
+    }
+
+    .split-left-narrow {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 32px;
+      flex: 1;
+      min-height: 0;
+      align-items: stretch;
+      padding: 18px 0 18px 0;
+    }
+
+    .panel {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 22px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .panel-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: #0f172a;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    /* Plain clean lists */
+    .clean-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .clean-list li {
+      font-size: 15.5px;
+      line-height: 1.5;
+      color: #334155;
+      padding-left: 16px;
+      position: relative;
+    }
+
+    .clean-list li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 9px;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #94a3b8;
+    }
+
+    .clean-list li.hit::before {
+      background: #059669;
+    }
+
+    .clean-list li.miss::before {
+      background: #e11d48;
+    }
+
+    .clean-list li.accent::before {
+      background: #ea580c;
+    }
+
+    .clean-list strong {
+      color: #0f172a;
+      font-weight: 600;
+    }
+
+    /* Slide 1 layout */
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.3fr 0.9fr;
+      gap: 56px;
+      align-items: center;
+      flex: 1;
+    }
+
+    .meta-table {
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #ffffff;
+    }
+
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding: 16px 22px;
+      border-bottom: 1px solid #e2e8f0;
+      gap: 16px;
+    }
+
+    .meta-row:last-child {
+      border-bottom: none;
+    }
+
+    .meta-key {
+      font-size: 13px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #64748b;
+      flex-shrink: 0;
+    }
+
+    .meta-val {
+      font-size: 15px;
+      font-weight: 600;
+      color: #0f172a;
+      text-align: right;
+    }
+
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .tag {
+      font-size: 13px;
+      font-weight: 600;
+      color: #334155;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      padding: 5px 12px;
+      border-radius: 6px;
+    }
+
+    .tag-orange {
+      color: #c2410c;
+      background: #fff7ed;
+      border-color: #fed7aa;
+    }
+
+    /* Browser / Screenshot Placeholder */
+    .shot-box {
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      height: 100%;
+      min-height: 0;
+    }
+
+    .shot-chrome {
+      height: 34px;
+      background: #f1f5f9;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #64748b;
+      font-weight: 500;
+      flex-shrink: 0;
+    }
+
+    .dots {
+      display: flex;
+      gap: 6px;
+    }
+
+    .dots i {
+      display: block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #cbd5e1;
+    }
+
+    .shot-img-wrap {
+      flex: 1;
+      min-height: 0;
+      background: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      padding: 6px;
+    }
+
+    .shot-img-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      object-position: center top;
+      display: block;
+      border-radius: 4px;
+    }
+
+    /* Step rows on Slide 2 & Slide 5 */
+    .step-item {
+      display: grid;
+      grid-template-columns: 32px 1fr;
+      gap: 12px;
+      align-items: start;
+    }
+
+    .step-num {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      background: #fff7ed;
+      border: 1px solid #fed7aa;
+      color: #c2410c;
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 2px;
+    }
+
+    .step-title {
+      font-size: 15.5px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 2px;
+    }
+
+    .step-desc {
+      font-size: 14.5px;
+      line-height: 1.45;
+      color: #475569;
+    }
+
+    /* Slide 6 Spec Table */
+    .spec-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+      margin-top: 22px;
+    }
+
+    .spec-card {
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      border-radius: 10px;
+      padding: 20px 22px;
+    }
+
+    .spec-k {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #64748b;
+      margin-bottom: 6px;
+    }
+
+    .spec-v {
+      font-size: 18px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 6px;
+    }
+
+    .spec-d {
+      font-size: 14px;
+      line-height: 1.45;
+      color: #475569;
+    }
+
+    .repo-strip {
+      margin-top: 20px;
+      border: 1px solid #fed7aa;
+      background: #fff7ed;
+      border-radius: 10px;
+      padding: 18px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .repo-url {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 15px;
+      font-weight: 700;
+      color: #0f172a;
+      background: #ffffff;
+      border: 1px solid #fdba74;
+      padding: 10px 16px;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="deck">
+
+    <!-- ==================== SLIDE 1: COVER ==================== -->
+    <section class="slide">
+      <div class="top-bar">
+        <div class="brand">
+          <svg width="28" height="28" viewBox="0 0 64 64" fill="none">
+            <defs>
+              <linearGradient id="cvm-g1" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#C2410C" />
+                <stop offset="50%" stop-color="#EA580C" />
+                <stop offset="100%" stop-color="#F97316" />
+              </linearGradient>
+            </defs>
+            <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#cvm-g1)" />
+            <rect x="15" y="13" width="26" height="34" rx="5" fill="#FFFFFF" />
+            <rect x="20" y="20" width="15" height="3.2" rx="1.6" fill="#EA580C" />
+            <rect x="20" y="26.5" width="12" height="3" rx="1.5" fill="#FB923C" />
+            <rect x="20" y="33" width="9" height="3" rx="1.5" fill="#FDBA74" />
+            <circle cx="43" cy="42" r="12.5" fill="#C2410C" />
+            <circle cx="43" cy="42" r="10.2" fill="#EA580C" stroke="#FFFFFF" stroke-width="2.8" />
+            <path d="M43 35.5 L44.9 40.1 L49.5 42 L44.9 43.9 L43 48.5 L41.1 43.9 L36.5 42 L41.1 40.1 Z" fill="#FFFFFF" />
+          </svg>
+          <span>CVMatch</span>
+        </div>
+        <span class="section-num">Open Source (MIT)</span>
+      </div>
+
+      <div class="hero-grid">
+        <div style="display: flex; flex-direction: column; gap: 22px;">
+          <div class="tag-row">
+            <span class="tag tag-orange">Manifest V3 Extension</span>
+            <span class="tag">Local-First</span>
+            <span class="tag">Zero Backend</span>
+          </div>
+          <h1>
+            CVMatch<br />
+            <span style="font-size: 40px; font-weight: 700; color: #334155;">Real-Time CV &amp; Job Skill Matcher</span>
+          </h1>
+          <p class="lead">
+            A browser extension that compares job descriptions against your CV in real time, highlights matched and missing skills right on the page, and optionally runs Bring-Your-Own-Key (BYOK) AI analysis.
+          </p>
+        </div>
+
+        <div class="meta-table">
+          <div class="meta-row">
+            <span class="meta-key">Browsers</span>
+            <span class="meta-val">Chrome, Edge, Firefox, Opera</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-key">Core Matching</span>
+            <span class="meta-val">100% Client-Side (9 Skill Categories)</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-key">Resume Input</span>
+            <span class="meta-val">Multi-CV Library + Local PDF.js</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-key">AI (Optional)</span>
+            <span class="meta-val">Google Gemini &amp; OpenAI (BYOK)</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-key">Data Storage</span>
+            <span class="meta-val"><code>chrome.storage.local</code> only</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="bottom-bar">
+        <span>Repository: <strong>github.com/maksym-t-dev/CVMatch</strong></span>
+        <span><strong>1 / 6</strong></span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 2: HOW IT WORKS ==================== -->
+    <section class="slide">
+      <div class="top-bar">
+        <div class="brand">CVMatch • Product Overview</div>
+        <span class="section-num">01 — Problem &amp; Workflow</span>
+      </div>
+
+      <div style="padding-top: 18px;">
+        <h2>Why I built it &amp; how it works</h2>
+        <p class="sub">Checking whether a role fits your stack shouldn't require re-reading every paragraph or uploading your CV to a third-party server.</p>
+      </div>
+
+      <div class="split-2">
+        <div class="panel">
+          <div class="panel-title">Workflow on any job posting</div>
+          <div class="step-item">
+            <div class="step-num">1</div>
+            <div>
+              <div class="step-title">Load your CV profiles locally</div>
+              <div class="step-desc">Upload PDF resumes (parsed in-browser via <code>pdfjs-dist</code>) or paste raw text, then review extracted skills and add custom ones.</div>
+            </div>
+          </div>
+          <div class="step-item">
+            <div class="step-num">2</div>
+            <div>
+              <div class="step-title">Open a job description</div>
+              <div class="step-desc"><strong>LinkedIn Jobs</strong> is analyzed automatically as you browse. On any other job board, open the Popup and click <strong>Scan This Page</strong>.</div>
+            </div>
+          </div>
+          <div class="step-item">
+            <div class="step-num">3</div>
+            <div>
+              <div class="step-title">Review score, highlights &amp; optional AI fit</div>
+              <div class="step-desc">See matched vs. missing skills directly inside the page text, on the floating HUD, or run an optional Gemini/OpenAI deep check.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title">Key capabilities</div>
+          <ul class="clean-list">
+            <li class="hit"><strong>Alias-Aware Local Taxonomy:</strong> Normalizes variants like <code>React</code> / <code>React.js</code>, <code>PostgreSQL</code> / <code>Postgres</code>, and <code>Node.js</code> / <code>Node</code> without false positives on common English words.</li>
+            <li class="hit"><strong>Any-Site Support:</strong> Works across LinkedIn, Djinni, DOU, Indeed, Glassdoor, Wellfound, Greenhouse, Lever, and company career pages.</li>
+            <li class="accent"><strong>Live Toolbar Badge:</strong> Shows match percentage right on the extension icon (green <code>&ge;75%</code>, amber <code>&ge;45%</code>, red <code>&lt;45%</code>).</li>
+            <li class="accent"><strong>No Lock-In or Account Required:</strong> Runs completely offline for local matching; AI features use your own key and stay optional.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="bottom-bar">
+        <span>100% Free &amp; Open Source • Zero Backend</span>
+        <span><strong>2 / 6</strong></span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 3: ON-PAGE HUD & HIGHLIGHTS ==================== -->
+    <section class="slide">
+      <div class="top-bar">
+        <div class="brand">CVMatch • In-Page Experience</div>
+        <span class="section-num">02 — On-Page HUD &amp; Highlights</span>
+      </div>
+
+      <div style="padding-top: 18px;">
+        <h2>Live match HUD &amp; keyword highlights</h2>
+        <p class="sub">Everything renders inside an isolated Shadow DOM container so host website styles never break the widget.</p>
+      </div>
+
+      <div class="split-left-narrow">
+        <div class="panel" style="justify-content: space-between;">
+          <div style="display: flex; flex-direction: column; gap: 16px;">
+            <div class="panel-title">On the job page</div>
+            <ul class="clean-list">
+              <li class="hit"><strong>Matched skills (emerald):</strong> Highlights technologies already present in your active resume.</li>
+              <li class="miss"><strong>Missing skills (rose / amber):</strong> Spots required stack items missing from your CV.</li>
+              <li class="accent"><strong>Draggable Shadow DOM HUD:</strong> Collapsible floating widget with score ring, skill pills, and quick CV / AI agent switchers.</li>
+              <li><strong>Instant toggle:</strong> Enable or hide page highlights at any time without reloading the tab.</li>
+            </ul>
+          </div>
+
+          <div class="tag-row">
+            <span class="tag" style="color: #047857; background: #ecfdf5; border-color: #a7f3d0;">Matched Skill</span>
+            <span class="tag" style="color: #be123c; background: #fff1f2; border-color: #fecdd3;">Missing Gap</span>
+          </div>
+        </div>
+
+        <div class="shot-box">
+          <div class="shot-chrome">
+            <div class="dots"><i></i><i></i><i></i></div>
+            <span>On-Page Keyword Highlights &amp; Floating Shadow DOM HUD</span>
+            <div style="width: 36px;"></div>
+          </div>
+          <div class="shot-img-wrap" style="background: #f4f2ee; padding: 0;">
+            <img src="./screenshots/shot1-hud-highlights.png" alt="CVMatch on-page highlights and floating Shadow DOM HUD" />
+          </div>
+        </div>
+      </div>
+
+      <div class="bottom-bar">
+        <span>Auto-detects LinkedIn Jobs • Manual 1-click scan on any other site</span>
+        <span><strong>3 / 6</strong></span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 4: POPUP + MULTI-CV ==================== -->
+    <section class="slide">
+      <div class="top-bar">
+        <div class="brand">CVMatch • Popup &amp; Resume Library</div>
+        <span class="section-num">03 — AI Deep Analysis &amp; Multi-CV</span>
+      </div>
+
+      <div style="padding-top: 18px;">
+        <h2>AI deep analysis &amp; multi-CV profiles</h2>
+        <p class="sub">Switch between tailored resumes in 1 click and run optional Gemini or OpenAI analysis when you want deeper context.</p>
+      </div>
+
+      <div class="split-2" style="gap: 28px;">
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+          <div class="shot-box" style="height: 390px;">
+            <div class="shot-chrome">
+              <div class="dots"><i></i><i></i><i></i></div>
+              <span>Extension Popup — Match Score &amp; AI Deep Analysis</span>
+              <div style="width: 36px;"></div>
+            </div>
+            <div class="shot-img-wrap" style="background: #f1f5f9;">
+              <img src="./screenshots/shot2-popup-ai.png" alt="CVMatch Popup with skill breakdown and AI Deep Analysis" />
+            </div>
+          </div>
+          <div style="font-size: 14px; color: #475569; line-height: 1.45;">
+            <strong style="color: #0f172a;">Optional BYOK AI:</strong> Works in <em>Local Only</em> mode by default, or uses your Gemini / OpenAI key for role-fit commentary.
+          </div>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+          <div class="shot-box" style="height: 390px;">
+            <div class="shot-chrome">
+              <div class="dots"><i></i><i></i><i></i></div>
+              <span>Options — Multi-CV Profile Library &amp; Local PDF.js</span>
+              <div style="width: 36px;"></div>
+            </div>
+            <div class="shot-img-wrap" style="background: #f1f5f9; padding: 0;">
+              <img src="./screenshots/shot3-options-resumes.png" alt="CVMatch Options Multi-CV Profile Library" />
+            </div>
+          </div>
+          <div style="font-size: 14px; color: #475569; line-height: 1.45;">
+            <strong style="color: #0f172a;">Multi-CV Library:</strong> Store separate resumes for different roles, parse PDFs locally, and edit skill lists anytime.
+          </div>
+        </div>
+      </div>
+
+      <div class="bottom-bar">
+        <span>Test resumes included in <code>sample-cv/</code> (Alex Mercer &amp; Maya Lin)</span>
+        <span><strong>4 / 6</strong></span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 5: PRIVACY & SETTINGS ==================== -->
+    <section class="slide">
+      <div class="top-bar">
+        <div class="brand">CVMatch • Security &amp; Architecture</div>
+        <span class="section-num">04 — Privacy &amp; Key Isolation</span>
+      </div>
+
+      <div style="padding-top: 18px;">
+        <h2>Privacy-first extension architecture</h2>
+        <p class="sub">Resumes stay on your device, and optional AI API keys never enter untrusted web page contexts.</p>
+      </div>
+
+      <div class="split-left-narrow">
+        <div class="panel" style="gap: 13px; padding: 20px 22px;">
+          <div class="panel-title" style="padding-bottom: 8px;">Security boundaries</div>
+          <div class="step-item">
+            <div class="step-num">1</div>
+            <div>
+              <div class="step-title">Local Storage Only</div>
+              <div class="step-desc" style="font-size: 14px; line-height: 1.4;">CVs, preferences, and optional API keys are saved strictly in <code>chrome.storage.local</code>.</div>
+            </div>
+          </div>
+          <div class="step-item">
+            <div class="step-num">2</div>
+            <div>
+              <div class="step-title">Secret Masking</div>
+              <div class="step-desc" style="font-size: 14px; line-height: 1.4;"><code>loadPublicSettings()</code> strips all API keys before passing state to page content scripts.</div>
+            </div>
+          </div>
+          <div class="step-item">
+            <div class="step-num">3</div>
+            <div>
+              <div class="step-title">Background Worker Calls</div>
+              <div class="step-desc" style="font-size: 14px; line-height: 1.4;">AI requests run only from the MV3 service worker on explicit user clicks.</div>
+            </div>
+          </div>
+          <div class="step-item">
+            <div class="step-num">4</div>
+            <div>
+              <div class="step-title">Optional Host Permissions</div>
+              <div class="step-desc" style="font-size: 14px; line-height: 1.4;">Gemini &amp; OpenAI domains are requested at runtime only when configuring AI agents.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="shot-box">
+          <div class="shot-chrome">
+            <div class="dots"><i></i><i></i><i></i></div>
+            <span>Options — Optional BYOK AI Agents &amp; Masked Keys</span>
+            <div style="width: 36px;"></div>
+          </div>
+          <div class="shot-img-wrap" style="background: #f1f5f9; padding: 0;">
+            <img src="./screenshots/shot4-options-ai.png" alt="CVMatch Optional BYOK AI Agents Settings" />
+          </div>
+        </div>
+      </div>
+
+      <div class="bottom-bar">
+        <span>Full data handling details documented in <code>PRIVACY.md</code></span>
+        <span><strong>5 / 6</strong></span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 6: TECH STACK & REPO ==================== -->
+    <section class="slide">
+      <div class="top-bar">
+        <div class="brand">CVMatch • Implementation</div>
+        <span class="section-num">05 — Tech Stack &amp; Links</span>
+      </div>
+
+      <div style="padding-top: 18px;">
+        <h2>Tech stack &amp; build pipeline</h2>
+        <p class="sub">Strict TypeScript codebase with automated unit/JSDOM tests and multi-browser MV3 packaging.</p>
+      </div>
+
+      <div style="flex: 1; display: flex; flex-direction: column; justify-content: center;">
+        <div class="spec-grid">
+          <div class="spec-card">
+            <div class="spec-k">Frontend &amp; Types</div>
+            <div class="spec-v">TypeScript 5.7 + React 19</div>
+            <div class="spec-d">Strict <code>tsc --noEmit</code> type checking across Popup, Options, Content Scripts, and Service Worker.</div>
+          </div>
+
+          <div class="spec-card">
+            <div class="spec-k">Styling &amp; Isolation</div>
+            <div class="spec-v">Tailwind CSS v4 + Shadow DOM</div>
+            <div class="spec-d">Light / Dark / System theme support plus an isolated floating overlay that avoids CSS collisions.</div>
+          </div>
+
+          <div class="spec-card">
+            <div class="spec-k">Build &amp; Targets</div>
+            <div class="spec-v">Vite 6 • Manifest V3</div>
+            <div class="spec-d">Custom build script outputs <code>dist/chrome</code>, <code>dist/edge</code>, <code>dist/firefox</code>, and <code>dist/opera</code>.</div>
+          </div>
+
+          <div class="spec-card">
+            <div class="spec-k">PDF Extraction</div>
+            <div class="spec-v">pdfjs-dist</div>
+            <div class="spec-d">Parses multi-page PDF resumes client-side directly inside the browser extension.</div>
+          </div>
+
+          <div class="spec-card">
+            <div class="spec-k">Testing &amp; CI</div>
+            <div class="spec-v">Vitest 3 + JSDOM</div>
+            <div class="spec-d">Automated tests for matcher, highlighter, LinkedIn adapter, Shadow DOM overlay, storage, and AI clients.</div>
+          </div>
+
+          <div class="spec-card">
+            <div class="spec-k">AI Providers</div>
+            <div class="spec-v">Gemini &amp; OpenAI (BYOK)</div>
+            <div class="spec-d">Supports multiple saved AI agent profiles with built-in connection verification.</div>
+          </div>
+        </div>
+
+        <div class="repo-strip">
+          <div>
+            <div style="font-size: 17px; font-weight: 700; color: #0f172a; margin-bottom: 2px;">
+              Source code &amp; pre-built browser ZIPs
+            </div>
+            <div style="font-size: 14px; color: #475569;">
+              MIT License • Run locally with <code>npm install &amp;&amp; npm run verify</code>
+            </div>
+          </div>
+          <div class="repo-url">github.com/maksym-t-dev/CVMatch</div>
+        </div>
+      </div>
+
+      <div class="bottom-bar">
+        <span>Author: <strong>Maksym Tropnikov</strong></span>
+        <span><strong>6 / 6</strong></span>
+      </div>
+    </section>
+
+  </div>
+</body>
+</html>

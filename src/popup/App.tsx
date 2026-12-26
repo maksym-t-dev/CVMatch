@@ -83,6 +83,15 @@ function getScoreTone(score: number): {
   };
 }
 
+function fnv1aHash(value: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < value.length; i += 1) {
+    hash ^= value.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16);
+}
+
 function formatProviderName(provider: ExtensionSettings['ai']['provider']): string {
   if (provider === 'gemini') return 'Gemini';
   if (provider === 'openai') return 'OpenAI';
@@ -114,7 +123,7 @@ export default function App() {
     try {
       const payload = await sendRuntimeMessage<GetStatePayload>({ type: 'GET_STATE' });
       const nextSig = payload.tabState
-        ? `${payload.tabState.job.url}|${payload.tabState.job.description.length}|${payload.tabState.job.description.slice(0, 120)}`
+        ? `${payload.tabState.job.url}|${payload.tabState.job.description.length}|${fnv1aHash(payload.tabState.job.description)}`
         : '';
       if (nextSig !== prevJobSigRef.current) {
         prevJobSigRef.current = nextSig;
@@ -146,8 +155,6 @@ export default function App() {
           key === STORAGE_KEYS.RESUME ||
           key === STORAGE_KEYS.RESUME_LIBRARY ||
           key === STORAGE_KEYS.SETTINGS ||
-          key === STORAGE_KEYS.AI_SECRET ||
-          key === STORAGE_KEYS.AI_AGENT_SECRETS ||
           key.startsWith(TAB_KEY_PREFIX),
       );
       if (relevant) {
@@ -180,7 +187,8 @@ export default function App() {
   const allResumeSkills = useMemo(() => getAllResumeSkills(resume), [resume]);
   const hasResumeSkills = allResumeSkills.length > 0;
   const hasAIConfigured =
-    settings.ai.provider !== 'none' && settings.ai.apiKey.trim().length > 0;
+    settings.ai.provider !== 'none' &&
+    (settings.ai.hasApiKey === true || settings.ai.apiKey.trim().length > 0);
   const displayModel =
     settings.ai.model.trim() ||
     (settings.ai.provider === 'gemini' ? 'gemini-4-hydrogen' : 'gpt-6.2-sol');

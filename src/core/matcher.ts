@@ -27,14 +27,20 @@ interface LineInfo {
   inPreferredSection: boolean;
 }
 
+export const MAX_CUSTOM_SKILLS = 200;
+export const MAX_CUSTOM_SKILL_LENGTH = 64;
+export const MAX_ANALYSIS_TEXT_LENGTH = 100_000;
+const MAX_SENTENCE_WINDOW_CHARS = 1_200;
+const CONTROL_CHARS_RE = /[\u0000-\u001F\u007F]/g;
+
 const PREFERRED_CUE_RE =
   /\b(?:nice[\s-]+to[\s-]+haves?|good[\s-]+to[\s-]+haves?|bonus(?:\s+points?)?|preferred|desirable|desired|optional|plus)\b/i;
 
 const PREFERRED_SECTION_HEADER_RE =
-  /^\s*(?:#{1,6}\s*|[-*•]\s*)?(?:nice[\s-]+to[\s-]+haves?|good[\s-]+to[\s-]+haves?|bonus(?:\s+(?:points|skills|qualifications|experience))?|preferred(?:\s+(?:skills|qualifications|experience|requirements))?|desired(?:\s+(?:skills|qualifications|experience|requirements))?|desirable(?:\s+(?:skills|qualifications|experience))?|optional(?:\s+(?:skills|qualifications|experience))?|plus(?:\s+skills)?|additional\s+(?:skills|qualifications)|what\s+would\s+be\s+a\s+plus)\s*:?\s*$/i;
+  /^\s*(?:#{1,6}\s*|[-*•]\s*)?(?:nice[\s-]+to[\s-]+haves?|good[\s-]+to[\s-]+haves?|bonus(?:\s+(?:points|skills|qualifications|experience))?|preferred(?:\s+(?:skills|qualifications|experience|requirements))?|desired(?:\s+(?:skills|qualifications|experience|requirements))?|desirable(?:\s+(?:skills|qualifications|experience))?|optional(?:\s+(?:skills|qualifications|experience))?|plus(?:\s+skills)?|additional\s+(?:skills|qualifications)|what\s+would\s+be\s+a\s+plus):?$/i;
 
 const NON_PREFERRED_SECTION_HEADER_RE =
-  /^\s*(?:#{1,6}\s*)?(?:required(?:\s+(?:skills|qualifications|experience|requirements))?|requirements|minimum\s+qualifications|basic\s+qualifications|essential\s+(?:skills|qualifications)|must[\s-]+haves?|core\s+(?:skills|competencies|requirements)|key\s+(?:skills|responsibilities)|responsibilities|what\s+you(?:'ll|\s+will)\s+do|who\s+you\s+are|about\s+(?:us|the\s+role|the\s+company|you)|benefits|compensation|salary|perks|what\s+we\s+offer|qualifications)\s*:?\s*$/i;
+  /^\s*(?:#{1,6}\s*)?(?:required(?:\s+(?:skills|qualifications|experience|requirements))?|requirements|minimum\s+qualifications|basic\s+qualifications|essential\s+(?:skills|qualifications)|must[\s-]+haves?|core\s+(?:skills|competencies|requirements)|key\s+(?:skills|responsibilities)|responsibilities|what\s+you(?:'ll|\s+will)\s+do|who\s+you\s+are|about\s+(?:us|the\s+role|the\s+company|you)|benefits|compensation|salary|perks|what\s+we\s+offer|qualifications):?$/i;
 
 const TRAILING_PREFERRED_PAREN_RE =
   /^\s*\(\s*(?:nice[\s-]+to[\s-]+haves?|good[\s-]+to[\s-]+haves?|bonus|preferred|desired|desirable|optional|plus|a\s+plus)\s*\)/i;
@@ -48,6 +54,19 @@ function escapeRegex(value: string): string {
 
 function normalizeWhitespace(value: string): string {
   return value.toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+function stripControlChars(value: string): string {
+  return value.replace(CONTROL_CHARS_RE, '');
+}
+
+function simpleHash(value: string): string {
+  let hash = 2166136261;
+  for (let i = 0; i < value.length; i += 1) {
+    hash ^= value.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(36);
 }
 
 export const TOKEN_BOUNDARY_LOOKBEHIND = '(?<![a-zA-Z0-9_+#])';
@@ -111,10 +130,11 @@ function getMatcherForCustomSkills(customSkills: SkillDefinition[]): CompiledMat
   if (customSkills.length === 0) {
     return DEFAULT_MATCHER;
   }
-  const key = customSkills
-    .map((s) => s.aliases[0] ?? s.name.toLowerCase())
-    .sort()
-    .join('\0');
+  const key = JSON.stringify(
+    customSkills
+      .map((s) => [s.id, s.name, s.aliases] as const)
+      .sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1])),
+  );
   if (cachedCustomMatcher && cachedCustomMatcherKey === key) {
     return cachedCustomMatcher;
   }
@@ -196,6 +216,10 @@ function scanText(text: string, matcher: CompiledMatcher): RawMatchOccurrence[] 
   let match: RegExpExecArray | null;
   while ((match = matcher.regex.exec(text)) !== null) {
     const matchedText = match[0];
+    if (matchedText.length === 0) {
+      matcher.regex.lastIndex += 1;
+      continue;
+    }
     const start = match.index;
     const end = start + matchedText.length;
 
@@ -332,7 +356,13 @@ function isPreferredOccurrence(text: string, lines: LineInfo[], occ: RawMatchOcc
   if (!line) return false;
   if (line.inPreferredSection) return true;
 
-  const { sentStart, sentEnd } = getSentenceBounds(text, line, occ.start, occ.end);
+  let { sentStart, sentEnd } = getSentenceBounds(text, line, occ.start, occ.end);
+  if (sentEnd - sentStart > MAX_SENTENCE_WINDOW_CHARS) {
+    const half = Math.floor(MAX_SENTENCE_WINDOW_CHARS / 2);
+    const mid = Math.floor((occ.start + occ.end) / 2);
+    sentStart = Math.max(sentStart, Math.min(occ.start, mid - half));
+    sentEnd = Math.min(sentEnd, Math.max(occ.end, mid + half));
+  }
   const sentence = text.slice(sentStart, sentEnd);
   const relStart = occ.start - sentStart;
   const relEnd = occ.end - sentStart;
@@ -356,15 +386,40 @@ function isPreferredOccurrence(text: string, lines: LineInfo[], occ: RawMatchOcc
     }
   }
 
-  // 3. Sentence/clause-level cue after stripping parentheticals with cues
-  let maskedSentence = sentence.replace(INLINE_SHORT_PAREN_TAG_RE, (m) => ' '.repeat(m.length));
+  // 3. Sentence/clause-level cue after stripping parentheticals with cues (single linear pass)
+  const maskRanges: Array<{ start: number; end: number }> = [];
+  INLINE_SHORT_PAREN_TAG_RE.lastIndex = 0;
+  let inlineTagMatch: RegExpExecArray | null;
+  while ((inlineTagMatch = INLINE_SHORT_PAREN_TAG_RE.exec(sentence)) !== null) {
+    maskRanges.push({
+      start: inlineTagMatch.index,
+      end: inlineTagMatch.index + inlineTagMatch[0].length,
+    });
+  }
   for (const p of parenRanges) {
     if (p.hasCue) {
-      maskedSentence =
-        maskedSentence.slice(0, p.start) +
-        ' '.repeat(p.end - p.start) +
-        maskedSentence.slice(p.end);
+      maskRanges.push({ start: p.start, end: p.end });
     }
+  }
+
+  let maskedSentence = sentence;
+  if (maskRanges.length > 0) {
+    maskRanges.sort((a, b) => a.start - b.start);
+    const chunks: string[] = [];
+    let cursor = 0;
+    for (const range of maskRanges) {
+      if (range.end <= cursor) continue;
+      const start = Math.max(range.start, cursor);
+      if (start > cursor) {
+        chunks.push(sentence.slice(cursor, start));
+      }
+      chunks.push(' '.repeat(range.end - start));
+      cursor = range.end;
+    }
+    if (cursor < sentence.length) {
+      chunks.push(sentence.slice(cursor));
+    }
+    maskedSentence = chunks.join('');
   }
 
   // Handle contrast clauses like "TypeScript is required, while GraphQL is preferred"
@@ -402,7 +457,9 @@ function sortSkillItems(items: SkillMatchItem[]): SkillMatchItem[] {
  * Extracts deduplicated canonical skill names from arbitrary text (e.g. resume or job posting).
  */
 export function extractSkillsFromText(text: string): string[] {
-  const occurrences = scanText(text, DEFAULT_MATCHER);
+  const boundedText =
+    text && text.length > MAX_ANALYSIS_TEXT_LENGTH ? text.slice(0, MAX_ANALYSIS_TEXT_LENGTH) : text;
+  const occurrences = scanText(boundedText, DEFAULT_MATCHER);
   const seenIds = new Set<string>();
   const skills: string[] = [];
 
@@ -422,7 +479,12 @@ export function extractSkillsFromText(text: string): string[] {
  */
 export function analyzeJobMatch(jobDescription: string, resume: ResumeProfile): MatchAnalysisResult {
   const analyzedAt = Date.now();
-  if (!jobDescription || !jobDescription.trim()) {
+  const boundedJobDescription =
+    jobDescription && jobDescription.length > MAX_ANALYSIS_TEXT_LENGTH
+      ? jobDescription.slice(0, MAX_ANALYSIS_TEXT_LENGTH)
+      : jobDescription;
+
+  if (!boundedJobDescription || !boundedJobDescription.trim()) {
     return {
       score: 0,
       matchedSkills: [],
@@ -439,29 +501,36 @@ export function analyzeJobMatch(jobDescription: string, resume: ResumeProfile): 
   const seenCustomLower = new Set<string>();
 
   for (const rawSkill of resumeSkills) {
-    const canonical = normalizeSkillName(rawSkill);
+    if (typeof rawSkill !== 'string') continue;
+    const cleanedSkill = stripControlChars(rawSkill).trim();
+    if (!cleanedSkill) continue;
+
+    const canonical = normalizeSkillName(cleanedSkill);
     if (canonical) {
       resumeSkillIds.add(canonical.id);
       continue;
     }
 
-    const lower = normalizeWhitespace(rawSkill);
+    if (cleanedSkill.length > MAX_CUSTOM_SKILL_LENGTH) continue;
+    if (customSkills.length >= MAX_CUSTOM_SKILLS) continue;
+
+    const lower = normalizeWhitespace(cleanedSkill);
     if (!lower || seenCustomLower.has(lower)) continue;
     seenCustomLower.add(lower);
 
-    const customId = `custom:${slugifyCustomSkill(rawSkill)}:${customSkills.length}`;
+    const customId = `custom:${slugifyCustomSkill(lower)}:${simpleHash(lower)}`;
     resumeSkillIds.add(customId);
     customSkills.push({
       id: customId,
-      name: rawSkill.trim(),
+      name: cleanedSkill,
       category: 'tools',
       aliases: [lower],
     });
   }
 
   const matcher = getMatcherForCustomSkills(customSkills);
-  const occurrences = scanText(jobDescription, matcher);
-  const lines = buildLineInfos(jobDescription);
+  const occurrences = scanText(boundedJobDescription, matcher);
+  const lines = buildLineInfos(boundedJobDescription);
 
   interface SkillAccumulator {
     skill: SkillDefinition;
@@ -482,7 +551,7 @@ export function analyzeJobMatch(jobDescription: string, resume: ResumeProfile): 
     lastSpanEnd = occ.end;
 
     const isMatched = resumeSkillIds.has(occ.skill.id);
-    const preferred = isPreferredOccurrence(jobDescription, lines, occ);
+    const preferred = isPreferredOccurrence(boundedJobDescription, lines, occ);
 
     spans.push({
       term: occ.term,

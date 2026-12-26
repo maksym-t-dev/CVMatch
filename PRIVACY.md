@@ -28,7 +28,7 @@ AI deep analysis is **disabled by default** (`Local Only` mode) and is never tri
   - Google Gemini API (`https://generativelanguage.googleapis.com/*`), governed by [Google's Privacy Policy](https://policies.google.com/privacy) and the Gemini API Terms, or
   - OpenAI API (`https://api.openai.com/*`), governed by [OpenAI's Privacy Policy](https://openai.com/policies/privacy-policy).
 - **Data Sent on Explicit Trigger**: When you trigger **Run AI Deep Analysis**, the job title, company, job description excerpt, local skill match summary, and your active resume text/skills are sent to the provider you selected using your own API key.
-- **Key Isolation**: Page content scripts never receive your API keys (`loadPublicSettings()` strips all secrets before data crosses into page contexts).
+- **Key Isolation**: On Chromium MV3 browsers, CVMatch restricts `chrome.storage.local` access to `TRUSTED_CONTEXTS` only (`chrome.storage.local.setAccessLevel`). Page content scripts never access `chrome.storage.local` or `storage.onChanged` directly; they receive only masked public settings and active-resume matching metadata through background IPC, and the floating HUD renders inside a closed Shadow DOM. *(Note: Firefox does not currently implement `storage.local.setAccessLevel()`, and local OS-profile extension storage remains unencrypted on disk.)*
 
 ---
 
@@ -39,7 +39,7 @@ AI deep analysis is **disabled by default** (`Local Only` mode) and is never tri
 | `storage` | Persist your CVs, preferences, optional API keys, and per-tab match state locally in `chrome.storage.local`. |
 | `activeTab` | Read the currently open job posting DOM only when you click **Scan This Page** on non-LinkedIn websites. |
 | `scripting` | Inject the content script into the active tab when you manually run **Scan This Page** on any job board. |
-| `https://*.linkedin.com/*` (`host_permissions`) | Automatically detect and highlight matching/missing skills on LinkedIn job postings when enabled. |
+| `https://*.linkedin.com/*` (`host_permissions`) | Automatically detect and highlight matching/missing skills on LinkedIn job postings when enabled. The content script manifest matches LinkedIn subdomains excluding `/uas/*` and `/checkpoint/*`, while analysis only runs on LinkedIn Jobs URLs. |
 | `https://generativelanguage.googleapis.com/*` & `https://api.openai.com/*` (`optional_host_permissions`) | Requested only if and when you configure or run optional BYOK AI features. |
 
 ---

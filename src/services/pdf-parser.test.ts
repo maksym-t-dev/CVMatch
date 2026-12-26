@@ -9,7 +9,12 @@ vi.mock('pdfjs-dist', () => ({
   getDocument: getDocumentMock,
 }));
 
-import { extractTextFromPdf, joinPageItems, validatePdfFile } from './pdf-parser';
+import {
+  MAX_PDF_PAGES,
+  extractTextFromPdf,
+  joinPageItems,
+  validatePdfFile,
+} from './pdf-parser';
 
 function createMockFile(name: string, content: string | Uint8Array, type = 'application/pdf'): File {
   const bytes = typeof content === 'string' ? new TextEncoder().encode(content) : content;
@@ -75,6 +80,10 @@ describe('pdf-parser', () => {
     expect(docArg.isEvalSupported).toBe(false);
     expect(docArg.disableFontFace).toBe(true);
     expect(docArg.useWorkerFetch).toBe(false);
+    expect(docArg.disableAutoFetch).toBe(true);
+    expect(docArg.enableXfa).toBe(false);
+    expect(docArg.disableRange).toBe(true);
+    expect(docArg.disableStream).toBe(true);
     expect(cleanupMock).toHaveBeenCalledTimes(1);
     expect(destroyPdfMock).toHaveBeenCalledTimes(1);
     expect(destroyTaskMock).toHaveBeenCalledTimes(1);
@@ -114,5 +123,44 @@ describe('pdf-parser', () => {
     );
     expect(destroyPdfMock).toHaveBeenCalledTimes(1);
     expect(destroyTaskMock2).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects files without %PDF- magic bytes before invoking getDocument', async () => {
+    await expect(
+      extractTextFromPdf(createMockFile('fake.pdf', 'not a real pdf document')),
+    ).rejects.toThrow(/Could not parse this PDF file/i);
+    expect(getDocumentMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects PDFs exceeding MAX_PDF_PAGES and does not echo raw internal errors', async () => {
+    const destroyPdfMock = vi.fn().mockResolvedValue(undefined);
+    const destroyTaskMock = vi.fn().mockResolvedValue(undefined);
+    getDocumentMock.mockReturnValueOnce({
+      promise: Promise.resolve({
+        numPages: MAX_PDF_PAGES + 1,
+        getPage: vi.fn(),
+        destroy: destroyPdfMock,
+      }),
+      destroy: destroyTaskMock,
+    });
+
+    await expect(extractTextFromPdf(createMockFile('huge.pdf', '%PDF-1.4'))).rejects.toThrow(
+      /PDF has too many pages/i,
+    );
+    expect(destroyPdfMock).toHaveBeenCalledTimes(1);
+    expect(destroyTaskMock).toHaveBeenCalledTimes(1);
+
+    getDocumentMock.mockReturnValueOnce({
+      promise: Promise.reject(new Error('Internal secret parser stack detail')),
+      destroy: vi.fn().mockResolvedValue(undefined),
+    });
+
+    const err = await extractTextFromPdf(createMockFile('broken.pdf', '%PDF-1.4')).catch(
+      (e: unknown) => e,
+    );
+    expect((err as Error).message).toBe(
+      'Failed to extract text from PDF. Please try another file or paste your CV text manually.',
+    );
+    expect((err as Error).message).not.toContain('Internal secret parser stack detail');
   });
 });

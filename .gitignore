@@ -8,6 +8,15 @@ coverage/
 *.xpi
 *.crx
 *.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.map
+SHA256SUMS*
+*.sha256
+web-ext-artifacts/
+.web-extension-id
 
 # Environment & secrets
 .env

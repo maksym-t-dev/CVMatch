@@ -45,7 +45,7 @@
 ## Privacy &amp; Security
 
 - **Strictly Local Storage**: Resumes, preferences, and optional API keys are stored solely in `chrome.storage.local` on your machine.
-- **Key Isolation**: Page content scripts never receive your AI API keys (`loadPublicSettings()` masks all secrets before crossing into untrusted page contexts). All AI calls are executed from the background service worker only when you explicitly trigger **Run AI Deep Analysis** or **Test Connection**.
+- **Key Isolation**: On Chromium MV3 browsers, `chrome.storage.local` is restricted to `TRUSTED_CONTEXTS`. Page content scripts never access `chrome.storage.local` or `storage.onChanged` directly — they receive only masked public settings and active-resume matching metadata via background-mediated public IPC, and the floating HUD renders inside a closed Shadow DOM. All AI calls are executed from the background service worker only when you explicitly trigger **Run AI Deep Analysis** or **Test Connection**. *(Firefox does not currently implement `storage.local.setAccessLevel()`, and local OS-profile storage remains unencrypted.)*
 - **Optional Host Permissions**: Access to AI provider endpoints (`generativelanguage.googleapis.com`, `api.openai.com`) is declared in `optional_host_permissions` and only requested when configuring/running AI features.
 - **Privacy Policy**: See [PRIVACY.md](PRIVACY.md) for the full breakdown of local storage, permissions, and optional BYOK AI data handling.
 
@@ -53,7 +53,7 @@
 
 ## Prerequisites
 
-- **Node.js** `18+` (LTS recommended) and **npm**
+- **Node.js** `20+` (LTS recommended) and **npm**
 - **Google Chrome**, **Microsoft Edge**, **Opera / Opera GX**, **Brave**, **Vivaldi**, **Arc**, or **Firefox 121+**
 
 ---
@@ -66,7 +66,7 @@ git clone https://github.com/maksym-t-dev/CVMatch.git
 cd CVMatch
 
 # 2. Install dependencies
-npm install
+npm ci
 
 # 3. Build Chrome, Edge, Firefox & Opera bundles
 npm run build
@@ -142,11 +142,13 @@ Download the pre-built release archive for your browser (`cvmatch-chrome-v*.zip`
 
 ```text
 CVMatch/
+├── .github/workflows/     # GitHub Actions CI & release pipelines
 ├── public/icons/          # Brand SVG logo & generated PNG extension icons
 ├── sample-cv/             # Sample PDF & TXT resumes for quick local testing
 ├── scripts/
 │   ├── build.mjs          # Multi-target Vite build (Popup, Options, Content, Background, Chrome/Edge/Firefox/Opera manifests)
-│   └── generate-icons.mjs # Procedural anti-aliased PNG icon generator
+│   ├── generate-icons.mjs # Procedural anti-aliased PNG icon generator
+│   └── package.mjs        # Bundle validator & reproducible ZIP packager
 ├── src/
 │   ├── background/        # MV3 service worker (message routing, AI calls, tab state cache)
 │   ├── content/           # LinkedIn DOM adapter, on-page highlighter & Shadow DOM overlay HUD
@@ -156,6 +158,8 @@ CVMatch/
 │   ├── services/          # Client-side PDF.js parser & Gemini/OpenAI HTTP clients
 │   ├── shared/            # Storage helpers, message contracts, permissions, theme & BrandLogo component
 │   └── styles/            # Tailwind CSS v4 base configuration
+├── LICENSE
+├── PRIVACY.md
 ├── options.html
 ├── popup.html
 ├── tsconfig.json

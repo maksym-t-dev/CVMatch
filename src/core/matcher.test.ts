@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { ResumeProfile, SkillCategory } from '../shared/types.ts';
 import { SKILLS_TAXONOMY, normalizeSkillName } from './skills-taxonomy.ts';
-import { analyzeJobMatch, extractSkillsFromText } from './matcher.ts';
+import {
+  MAX_ANALYSIS_TEXT_LENGTH,
+  MAX_CUSTOM_SKILLS,
+  MAX_CUSTOM_SKILL_LENGTH,
+  analyzeJobMatch,
+  extractSkillsFromText,
+} from './matcher.ts';
 
 function makeResume(skills: string[], customSkills: string[] = []): ResumeProfile {
   return {
@@ -373,5 +379,53 @@ describe('analyzeJobMatch', () => {
     );
     expect(lambdaVsAzure.matchedSkills.map((s) => s.name)).toEqual(['AWS Lambda']);
     expect(lambdaVsAzure.missingSkills.map((s) => s.name)).toEqual(['Azure Functions']);
+  });
+
+  it('matches reordered custom skills reliably via deterministic cache IDs', () => {
+    const job = 'We use AlphaStack, BetaFlow, and GammaGrid daily.';
+    const first = analyzeJobMatch(job, makeResume([], ['AlphaStack', 'BetaFlow', 'GammaGrid']));
+    const reordered = analyzeJobMatch(job, makeResume([], ['GammaGrid', 'AlphaStack', 'BetaFlow']));
+
+    expect(first.score).toBe(100);
+    expect(reordered.score).toBe(100);
+    expect(reordered.matchedSkills.map((s) => s.name)).toEqual([
+      'AlphaStack',
+      'BetaFlow',
+      'GammaGrid',
+    ]);
+    expect(reordered.matchedSkills.map((s) => s.id)).toEqual(
+      first.matchedSkills.map((s) => s.id),
+    );
+  });
+
+  it('enforces custom skill count, length, and control-character limits', () => {
+    const tooLongSkill = 'X'.repeat(MAX_CUSTOM_SKILL_LENGTH + 10);
+    const customSkills = Array.from(
+      { length: MAX_CUSTOM_SKILLS + 20 },
+      (_, idx) => `CustomTech${idx}`,
+    );
+    customSkills.unshift(`Clean\u0000Skill`);
+    customSkills.unshift(tooLongSkill);
+
+    const job = `Experience with CleanSkill, ${tooLongSkill}, CustomTech0, and CustomTech${MAX_CUSTOM_SKILLS + 10}.`;
+    const result = analyzeJobMatch(job, makeResume([], customSkills));
+    const matchedNames = result.matchedSkills.map((s) => s.name);
+
+    expect(matchedNames).toContain('CleanSkill');
+    expect(matchedNames).toContain('CustomTech0');
+    expect(matchedNames).not.toContain(tooLongSkill);
+    expect(matchedNames).not.toContain(`CustomTech${MAX_CUSTOM_SKILLS + 10}`);
+  });
+
+  it('truncates oversized input text safely in extractSkillsFromText and analyzeJobMatch', () => {
+    const oversizedText =
+      'TypeScript ' + 'a'.repeat(MAX_ANALYSIS_TEXT_LENGTH) + ' Kubernetes';
+
+    const extracted = extractSkillsFromText(oversizedText);
+    expect(extracted).toContain('TypeScript');
+    expect(extracted).not.toContain('Kubernetes');
+
+    const match = analyzeJobMatch(oversizedText, makeResume(['TypeScript', 'Kubernetes']));
+    expect(match.matchedSkills.map((s) => s.name)).toEqual(['TypeScript']);
   });
 });

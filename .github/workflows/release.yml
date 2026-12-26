@@ -5,21 +5,39 @@ on:
     tags:
       - 'v*'
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 20
           cache: npm
+
+      - name: Verify release tag matches package.json version
+        run: |
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            const pkg = JSON.parse(readFileSync("package.json", "utf8"));
+            const expected = "v" + pkg.version;
+            const actual = process.env.GITHUB_REF_NAME;
+            if (actual !== expected) {
+              console.error("Tag " + actual + " does not match package.json version " + expected);
+              process.exit(1);
+            }
+            console.log("Verified release tag matches package.json: " + expected);
+          '
 
       - name: Install dependencies
         run: npm ci
@@ -30,8 +48,37 @@ jobs:
       - name: Package Chrome, Edge, Firefox, and Opera ZIP bundles
         run: node scripts/package.mjs
 
+      - name: Generate SHA-256 checksums
+        run: |
+          cd dist && sha256sum cvmatch-*-*.zip > SHA256SUMS.txt
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-bundles
+          if-no-files-found: error
+          path: |
+            dist/cvmatch-chrome-*.zip
+            dist/cvmatch-edge-*.zip
+            dist/cvmatch-firefox-*.zip
+            dist/cvmatch-opera-*.zip
+            dist/SHA256SUMS.txt
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 10
+    steps:
+      - name: Download release artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-bundles
+          path: dist
+
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           generate_release_notes: true
           body: |
@@ -42,7 +89,8 @@ jobs:
                - **Microsoft Edge**: `cvmatch-edge-v*.zip`
                - **Opera / Opera GX**: `cvmatch-opera-v*.zip`
                - **Mozilla Firefox (`121+`)**: `cvmatch-firefox-v*.zip`
-            2. Import into your browser:
+            2. *(Optional)* Verify archive integrity against `SHA256SUMS.txt` (e.g., `sha256sum -c SHA256SUMS.txt --ignore-missing` on Linux/macOS or `Get-FileHash <file>.zip -Algorithm SHA256` on PowerShell).
+            3. Import into your browser:
                - **Chrome / Brave / Vivaldi / Arc**: open `chrome://extensions` (or `brave://extensions` / `vivaldi://extensions`), enable **Developer mode**, click **Load unpacked**, and select the extracted folder.
                - **Edge**: open `edge://extensions`, enable **Developer mode**, click **Load unpacked**, and select the extracted folder.
                - **Opera / Opera GX**: open `opera://extensions`, enable **Developer mode**, click **Load unpacked**, and select the extracted folder.
@@ -52,3 +100,4 @@ jobs:
             dist/cvmatch-edge-*.zip
             dist/cvmatch-firefox-*.zip
             dist/cvmatch-opera-*.zip
+            dist/SHA256SUMS.txt
